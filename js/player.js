@@ -3,7 +3,8 @@ import { GAME, AGENCIES, AGENTS, LOCKS, CLUES, MISSIONS, QUIZZES, FINAL, loadDat
 import { createStore } from './store.js';
 import {
   derive, esc, agentByCode, agentById, rivalOf, visibleMessages, missionsFor, flashInfo, flashAllowed,
-  isOpen, started, inTruce, gameOver, clockText, mins, nowMins, tsOf, winner
+  isOpen, started, inTruce, gameOver, clockText, mins, tsOf, winner,
+  scheduled, show, showText, wallTime, wallMins
 } from './game.js';
 
 const $ = s => document.querySelector(s);
@@ -62,6 +63,7 @@ $('#login-form').addEventListener('submit', e => {
 
 async function start(agent) {
   me = agent;
+  if (isAndrea()) tab = 'control';
   localStorage.setItem(SESSION, me.id);
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
@@ -88,28 +90,28 @@ let firstRun = true;
 const seenKey = () => `expediente-vistos-${new URLSearchParams(location.search).get('partida') || GAME.partida}-${me.id}`;
 
 function inbox() {
-  const hhmm = ts => { const m = Math.floor(ts - tsOf('00:00')) / 60000 + 1440; const x = ((Math.floor(m) % 1440) + 1440) % 1440;
-    return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
-  const items = visibleMessages().map(m => ({ id: m.id, at: m.at, from: m.from, text: m.text, ts: tsOf(m.at) }));
+  const items = visibleMessages().map(m => ({ id: m.id, at: show(m.at), from: m.from, text: showText(m.text), ts: tsOf(m.at) }));
   for (const m of MISSIONS.filter(m => m.type === 'relampago')) {
     const f = flashInfo(m, state);
-    if (f.launched) items.push({ id: 'flash-' + m.id, at: hhmm(f.ts), from: '⚡ RELÁMPAGO', text: `${m.title}: ${m.text} (+${m.points})`, ts: f.ts, go: 'misiones' });
+    if (f.launched) items.push({ id: 'flash-' + m.id, at: wallTime(f.ts), from: '⚡ RELÁMPAGO', text: `${m.title}: ${m.text} (+${m.points})`, ts: f.ts, go: 'misiones' });
   }
   for (const p of state.pending.filter(p => p.target === me.id)) {
-    items.push({ id: 'ask-' + p.id, at: hhmm(p.ts), from: 'VERIFICACIÓN', text: `${agentById(p.agent).codename} dice que has participado en su misión. Confírmalo o desmiéntelo en Misiones.`, ts: p.ts, go: 'misiones' });
+    items.push({ id: 'ask-' + p.id, at: wallTime(p.ts), from: 'VERIFICACIÓN', text: `${agentById(p.agent).codename} dice que has participado en su misión. Confírmalo o desmiéntelo en Misiones.`, ts: p.ts, go: 'misiones' });
   }
   const mine = myAgency();
   if (mine) for (const i of state.intel[mine]) {
-    items.push({ id: 'intel-' + i.id, at: hhmm(i.ts), from: '📡 INFORMACIÓN RECIBIDA', text: i.text, ts: i.ts });
+    items.push({ id: 'intel-' + i.id, at: wallTime(i.ts), from: '📡 INFORMACIÓN RECIBIDA', text: i.text, ts: i.ts });
   }
   return items.sort((a, b) => b.ts - a.ts);
 }
 function checkNew(items) {
   const fresh = items.filter(i => !seen.has(i.id));
+  const first = firstRun;
+  firstRun = false;
   if (!fresh.length) return;
   fresh.forEach(i => seen.add(i.id));
   localStorage.setItem(seenKey(), JSON.stringify([...seen]));
-  if (firstRun) { firstRun = false; return; }
+  if (first) return;
   toast(fresh[0].from, fresh[0].text);
   beep();
   unread.add('buzon');
@@ -146,7 +148,8 @@ function render() {
   $('#score').innerHTML = Object.keys(AGENCIES).map(k => `<div style="color:${AGENCIES[k].color}">${esc(AGENCIES[k].name)} <b>${hide ? '?' : state.points[k]}</b></div>`).join('');
 
   checkNew(inbox());
-  if (gameOver() && !wasOver) { wasOver = true; tab = 'final'; lastHtml = ''; }
+  if (gameOver() && !wasOver) { tab = 'final'; lastHtml = ''; }
+  wasOver = gameOver();
   if (!tabsNow().includes(tab)) tab = 'buzon';
   unread.delete(tab);
   renderNav();
@@ -164,12 +167,11 @@ function render() {
 
 function header() {
   if (gameOver()) return '<div class="banner">LA OPERACIÓN HA TERMINADO</div>';
-  if (inTruce()) return `<div class="banner">${esc(GAME.truce.label)} · Hasta las ${GAME.truce.to}</div>`;
-  if (!started()) return `<div class="banner">La operación empieza el 3 de enero a las ${GAME.start}.</div>`;
+  if (inTruce()) return `<div class="banner">${esc(GAME.truce.label)} · Hasta las ${show(GAME.truce.to)}</div>`;
+  if (!started()) return `<div class="banner">${scheduled() ? `La operación empieza a las ${show(GAME.start)}.` : 'Terminal conectada. Esperando la señal de inicio.'}</div>`;
   return '';
 }
 const empty = t => `<div class="empty">${t}</div>`;
-const hour = ts => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 
 function viewInbox() {
   const items = inbox();
@@ -231,11 +233,11 @@ function viewMissions() {
 function options(q) { return q.options ? q.options.map(o => [o, o]) : AGENTS.map(a => [a.id, a.name]); }
 function viewQuiz() {
   const list = QUIZZES.filter(q => isOpen(q.at)).reverse();
-  if (!list.length) return header() + empty('El primer concurso empieza a las ' + QUIZZES[0].at + '.');
+  if (!list.length) return header() + empty(scheduled() ? `El primer concurso empieza a las ${show(QUIZZES[0].at)}.` : 'Todavía no hay concursos.');
   return header() + list.map(q => {
     const closed = isOpen(q.until);
     const res = state.quizResult[q.id];
-    return `<h2>${esc(q.title)}</h2><div class="card"><div class="k"><span>${closed ? 'Cerrado' : `Hasta las ${q.until}`}</span><span>Hasta +${GAME.quizPoints}</span></div>
+    return `<h2>${esc(q.title)}</h2><div class="card"><div class="k"><span>${closed ? 'Cerrado' : `Hasta las ${show(q.until)}`}</span><span>Hasta +${GAME.quizPoints}</span></div>
       <div class="x">${esc(q.intro)}</div>
       ${closed ? Object.keys(res || {}).map(k => `<div class="rival">${agencyTag(k)}: ${res[k].hits} de ${res[k].total} aciertos (+${res[k].points})</div>`).join('')
         : '<div class="tries">Cuenta lo que contestéis todos. Puedes cambiar tu respuesta hasta que cierre.</div>'}
@@ -253,7 +255,7 @@ function viewLocks() {
   const mine = myAgency();
   return header() + LOCKS.map(l => {
     const head = i => `<div class="k"><span>Candado ${l.n}</span><span>${i}</span></div><div class="t">${esc(l.name)}</div>`;
-    if (!isOpen(l.at)) return `<div class="card lock closed">${head('🔒')}<div class="x">Se activa a las ${l.at}.</div></div>`;
+    if (!isOpen(l.at)) return `<div class="card lock closed">${head('🔒')}<div class="x">${scheduled() ? `Se activa a las ${show(l.at)}.` : 'Inactivo.'}</div></div>`;
     const ask = `<div class="x">${esc(l.question)}</div>${l.steps ? `<ol class="steps">${l.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}`;
     const solution = gameOver() ? `<div class="fragment">Solución: ${esc(l.solution)}</div>` : '';
     if (!mine) {
@@ -282,7 +284,7 @@ function clueRows(l, mine) {
   const intel = state.intel[mine].filter(i => i.lock === l.id).map(i => `<div class="clue"><div class="tx">📡 ${esc(i.text)}</div></div>`).join('');
   return '<h2>Pistas</h2>' + CLUES.filter(c => c.lock === l.id).map(c => {
     if (c.free ? isOpen(c.free) : state.bought[mine].has(c.id)) return `<div class="clue"><div class="tx">${esc(c.text)}</div></div>`;
-    if (c.free) return `<div class="clue"><div class="tx hiddenclue">Gratis a las ${c.free}</div></div>`;
+    if (c.free) return `<div class="clue"><div class="tx hiddenclue">Gratis a las ${show(c.free)}</div></div>`;
     return `<div class="clue"><div class="tx hiddenclue">▓▓▓▓▓▓▓▓</div><button class="btn" data-buy="${c.id}" ${pts < c.cost ? 'disabled' : ''}>${c.cost} pts</button></div>`;
   }).join('') + intel;
 }
@@ -291,20 +293,41 @@ function clueRows(l, mine) {
 function viewCentral() {
   return header() + '<h2>Actividad</h2>' +
     (gameOver() ? empty('Archivo sellado hasta que acabe el expediente.') :
-      [...state.feed].reverse().slice(0, 15).map(f => `<div class="feed"><span>${hour(f.ts)}</span>${esc(f.text)}</div>`).join('') || empty('Todo tranquilo. Demasiado.')) +
+      [...state.feed].reverse().slice(0, 15).map(f => `<div class="feed"><span>${wallTime(f.ts)}</span>${esc(f.text)}</div>`).join('') || empty('Todo tranquilo. Demasiado.')) +
     '<h2>Fotos de la noche</h2>' +
     (state.photos.length ? `<div class="wall">${[...state.photos].reverse().map(p => `<figure><img src="${p.src}" alt="${esc(p.mission)}"><figcaption>${esc(p.mission)} · ${agencyTag(p.agency)}</figcaption></figure>`).join('')}</div>` : empty('Todavía no hay fotos.'));
 }
 
 // ── Control de Andrea ─────────────────────────────────
 const agencyOptions = () => Object.entries(AGENCIES).map(([k, a]) => `<option value="${k}">${esc(a.name)} (${state.points[k]})</option>`).join('');
+// Lo que pasa en la noche, con las horas ya calculadas
+function timeline() {
+  return [
+    ...LOCKS.map(l => [l.at, `Candado ${l.n}`]),
+    ...QUIZZES.map(q => [q.at, `Concurso: ${q.title} (hasta las ${show(q.until)})`]),
+    ...MISSIONS.filter(m => m.at && m.type !== 'personal').map(m => [m.at, (m.type === 'relampago' ? 'Relámpago: ' : 'Foto de agencia: ') + m.title]),
+    [GAME.start, 'Misiones secretas'], [GAME.truce.from, `Tregua (hasta las ${show(GAME.truce.to)})`], [GAME.end, 'Se abre el expediente']
+  ].sort((a, b) => mins(a[0]) - mins(b[0]));
+}
+function startCard() {
+  if (gameOver()) return '';
+  const early = wallMins() < 720;     // antes del mediodía de la fiesta no se puede empezar por error
+  return `<h2>Comienzo del juego</h2><div class="card"><div class="x">${!scheduled() ? 'Todavía no hay hora. Nadie verá nada hasta que la pongas o pulses «Empezar ahora».'
+      : started() ? `Empezó a las ${show(GAME.start)} y acaba a las ${show(GAME.end)}.`
+      : `Programado para las ${show(GAME.start)}. Acaba a las ${show(GAME.end)}. Puedes cambiarlo.`}</div>
+    ${started() ? '' : `<div class="row"><button class="btn solid" data-now ${early ? 'disabled' : ''}>Empezar ahora</button></div>${early ? '<div class="tries">Se activa el día de la fiesta.</div>' : ''}`}
+    <form data-start><label class="tries" for="start-time">${started() ? 'Cambiar la hora de comienzo' : 'O elige la hora'}</label>
+      <input class="field" id="start-time" type="time" name="time" data-keep="start" required>
+      <button class="btn block">${scheduled() ? 'Cambiar la hora' : 'Programar'}</button></form>
+    ${scheduled() ? `<details><summary class="tries">Ver el horario de la noche</summary>${timeline().map(([at, t]) => `<div class="feed"><span>${show(at)}</span>${esc(t)}</div>`).join('')}</details>` : ''}</div>`;
+}
 function viewControl() {
   const flash = MISSIONS.filter(m => m.manual).map(m => {
     const f = flashInfo(m, state), ok = flashAllowed(m, state);
     return `<div class="clue"><div class="tx"><b>${esc(m.title)}</b><br>${esc(m.text)}${!ok ? '<br><span class="tries">Disponible cuando el Candado III esté resuelto.</span>' : ''}</div>
       <button class="btn" data-flash="${m.id}" ${f.launched || !ok || !started() || gameOver() ? 'disabled' : ''}>${f.active ? `${f.left} min` : f.launched ? 'Usado' : 'Lanzar'}</button></div>`;
   }).join('');
-  return header() +
+  return header() + startCard() +
     (state.pending.length ? '<h2>Pendientes de confirmar</h2>' + askCards(state.pending) : '') +
     `<h2>Dar o quitar puntos</h2><form class="card" data-bonus><select name="target" data-keep="b-t" aria-label="Agencia">${agencyOptions()}</select>
       <select name="value" data-keep="b-v" aria-label="Puntos">${[10, 20, 30, -10, -20].map(n => `<option value="${n}">${n > 0 ? '+' : ''}${n} puntos</option>`).join('')}</select>
@@ -317,7 +340,7 @@ function viewControl() {
       <select name="value" data-keep="i-v" aria-label="Precio">${[0, 10, 20, 30, 50].map(n => `<option value="${n}">${n ? n + ' puntos' : 'Gratis'}</option>`).join('')}</select>
       <button class="btn solid block">Enviar</button></form>
     <h2>Lanzar un relámpago</h2><div class="card">${flash}</div>
-    <h2>Isa</h2><div class="card"><div class="x">${state.isa ? 'Isa juega: 5 contra 4, y NOCTURNO tiene una misión extra.' : 'Isa no viene: José juega en NOCTURNO y sois 4 contra 4.'} Déjalo decidido antes de las ${GAME.start}.</div>
+    <h2>Isa</h2><div class="card"><div class="x">${state.isa ? 'Isa juega: 5 contra 4, y NOCTURNO tiene una misión extra.' : 'Isa no viene: José juega en NOCTURNO y sois 4 contra 4.'} Déjalo decidido antes de empezar.</div>
       <div class="row"><button class="btn" data-roster="${state.isa ? 'no' : 'si'}">${state.isa ? 'Isa no viene' : 'Isa sí viene'}</button></div></div>`;
 }
 
@@ -402,8 +425,14 @@ $('#view').addEventListener('click', async e => {
     const m = MISSIONS.find(x => x.id === d.flash);
     if (confirm(`¿Lanzar «${m.title}»? Tendrán ${GAME.flashMinutes} minutos.`)) await send({ type: 'flash', ref: m.id });
   }
+  if ('now' in d && confirm('¿Empezar el juego ahora mismo para todos?')) await setStart(Math.floor(wallMins()));
   if (d.roster && confirm(d.roster === 'no' ? '¿Seguro que Isa no viene? José pasará a NOCTURNO.' : '¿Isa viene? José volverá a ÓRBITA.')) await send({ type: 'roster', value: d.roster });
 });
+
+// Las reglas de Firebase no cambian: la hora viaja como un evento 'flash' con ref 'inicio'.
+async function setStart(m) {
+  if (await send({ type: 'flash', ref: 'inicio', value: String(m) })) toast('HORA FIJADA', `El juego empieza a las ${show(GAME.start)} y acaba a las ${show(GAME.end)}.`);
+}
 
 $('#view').addEventListener('submit', async e => {
   e.preventDefault();
@@ -411,6 +440,14 @@ $('#view').addEventListener('submit', async e => {
   document.activeElement?.blur();
   if (d.mission) {
     if (await send({ type: 'mission', mission: d.mission, target: v.target })) toast('PRUEBA ENVIADA', `Falta que ${nameOf(v.target)} lo confirme en su móvil.`);
+  }
+  if ('start' in d) {
+    const m = mins(v.time);
+    const aviso = started() ? 'El juego ya ha empezado. Los puntos se conservan, pero las pruebas se moverán a su nueva hora. '
+      : m <= wallMins() ? 'Esa hora ya ha pasado, así que empezará ahora mismo con las primeras pruebas ya abiertas. ' : '';
+    if (!confirm(`${aviso}¿Fijar el comienzo a las ${v.time}?`)) return;
+    f.reset();
+    await setStart(m);
   }
   if ('bonus' in d) {
     f.reset();

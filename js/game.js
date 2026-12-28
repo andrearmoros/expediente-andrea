@@ -10,15 +10,33 @@ export function mins(hhmm) {
   return h * 60 + m;
 }
 const loadedAt = Date.now();
-const dayStart = () => HORA
-  ? loadedAt - mins(HORA) * 60000                      // hora simulada
-  : new Date(GAME.date + 'T00:00:00').getTime();       // hora real
-export const tsOf = hhmm => dayStart() + mins(hhmm) * 60000;
-export const nowMins = () => (Date.now() - dayStart()) / 60000;
-export function clockText() {
-  const d = HORA ? new Date(new Date(GAME.date + 'T00:00:00').getTime() + nowMins() * 60000) : new Date();
-  return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+// 00:00 del día de la fiesta, en hora real o simulada
+const wallStart = () => HORA ? loadedAt - mins(HORA) * 60000 : new Date(GAME.date + 'T00:00:00').getTime();
+export const wallMins = () => (Date.now() - wallStart()) / 60000;
+const hhmm = m => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+export const wallTime = ts => hhmm((ts - wallStart()) / 60000);
+
+// Comienzo elegido por Andrea, en minutos desde las 00:00 del día de la fiesta. null = todavía no hay hora.
+// Todo el contenido usa el horario base (GAME.start) y se desplaza la diferencia.
+let startAt = null;
+function readStart(events) {
+  startAt = HORA ? mins(GAME.start) : null;            // en las pruebas con hora simulada, el horario base
+  let last = -Infinity;
+  for (const ev of events) {
+    if (ev.type === 'flash' && ev.ref === 'inicio' && ev.agent === 'andrea' && ev.ts >= last && /^\d{1,4}$/.test(ev.value)) {
+      last = ev.ts; startAt = Number(ev.value);
+    }
+  }
 }
+export const scheduled = () => startAt !== null;
+const shift = () => startAt - mins(GAME.start);
+const LEJOS = 3650 * 86400000;
+const dayStart = () => scheduled() ? wallStart() + shift() * 60000 : Date.now() + LEJOS;
+export const tsOf = at => dayStart() + mins(at) * 60000;
+export const nowMins = () => (Date.now() - dayStart()) / 60000;   // en horario base
+export const show = at => scheduled() ? hhmm(mins(at) + shift()) : '--:--';
+export const showText = t => t.replace(/\{(\d\d:\d\d)\}/g, (_, at) => show(at));
+export const clockText = () => wallTime(Date.now());
 export const isOpen = at => nowMins() >= mins(at);
 export const started = () => isOpen(GAME.start);
 export const gameOver = () => isOpen(GAME.end);
@@ -44,6 +62,7 @@ const SOLO_ANDREA = ['bonus', 'flash', 'info', 'roster'];
 const HASTA_EL_FINAL = ['mission', 'buy', 'lock', 'sabotage', 'bonus', 'info', 'flash', 'quiz'];
 
 export function derive(events) {
+  readStart(events);
   const s = {
     isa: true,
     points: perAgency(() => 0),

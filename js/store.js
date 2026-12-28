@@ -16,7 +16,7 @@ async function firestoreStore(onError) {
   ]);
   const user = await ready;
   const ref = collection(db, 'partidas', partida(), 'eventos');
-  let events = [];
+  let events = null;      // null hasta la primera respuesta del servidor
   const subs = new Set();
   onSnapshot(ref, snap => {
     // 'estimate' da una hora provisional a lo recién enviado hasta que responde el servidor.
@@ -28,7 +28,7 @@ async function firestoreStore(onError) {
   }, err => { console.error('Firestore:', err); onError(err); });
 
   return {
-    subscribe(fn) { subs.add(fn); fn(events); },
+    subscribe(fn) { subs.add(fn); if (events) fn(events); },
     async add(ev) {
       try { await addDoc(ref, { ...limpiar(ev), uid: user.uid, at: serverTimestamp() }); }
       catch (err) {

@@ -179,3 +179,6 @@ select, .field {
 .dossier dl { text-align: left; margin: 0; }
 .dossier dt { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #6b6350; margin-top: 14px; }
 .dossier dd { margin: 3px 0 0; font-family: var(--type); font-size: 17px; line-height: 1.4; }
+
+summary { cursor: pointer; padding: 6px 0; }
+.card form + details { margin-top: 10px; }
