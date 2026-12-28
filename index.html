@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0c0f">
+  <title>Expediente · Terminal de agente</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <section id="login" class="login hidden">
+    <div class="login-box">
+      <div class="stamp">CLASIFICADO</div>
+      <h1>TERMINAL DE AGENTE</h1>
+      <p id="login-text">Introduce tu código de acceso</p>
+      <form id="login-form" autocomplete="off">
+        <input id="code" class="code-input" maxlength="4" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="····">
+        <button class="btn solid block" type="submit">Acceder</button>
+        <div id="login-error" class="error"></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="app" class="hidden">
+    <header class="top">
+      <div class="badge" id="badge"></div>
+      <div class="who">
+        <div class="cn" id="codename"></div>
+        <div class="ag" id="agency-line"></div>
+      </div>
+      <div class="pts"><span id="clock">--:--</span></div>
+    </header>
+    <div id="score" class="score"></div>
+    <main id="view"></main>
+    <nav id="nav"></nav>
+  </section>
+
+  <input id="camera" type="file" accept="image/*" capture="environment" class="hidden">
+  <script type="module" src="js/player.js"></script>
+</body>
+</html>
