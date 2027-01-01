@@ -28,8 +28,6 @@ assert.equal(G.derive([salto], false).step, 0, 'la partida real no admite saltos
 const pagina = ev('ana', 'step', { value: '1' });
 assert.equal(G.derive([...avanza(1, 9), pagina]).page, 0);
 assert.equal(G.derive([...avanza(1, 10), { ...pagina, ts: 1000 * ++n }]).page, 1);
-const mediodia = new Date(D.GAME.date + 'T12:00:00').getTime();
-assert.deepEqual([G.startAllowed(mediodia - 1, false), G.startAllowed(mediodia, false), G.startAllowed(0, true)], [false, true, true]);
 
 // Contenido coherente
 const ids = D.AGENTS.map(a => a.id);
@@ -175,4 +173,14 @@ const falta = e => G.missing(G.derive(e));
 assert.deepEqual(falta(partida(paso(1), foto('ana', 'a1'))), ['NOCTURNO']);
 assert.deepEqual(falta(partida(paso(1), paso(2), contesta(ORBITA, 5), contesta(['isa', 'moruno', 'inma'], 5), contesta(['rafa'], 4))), ['Rafa']);
 assert.deepEqual(falta(partida(candado, abre('rafa', 'l1', 'morche'))), ['ÓRBITA']);
+
+const inicio = (ensayo, ...e) => G.startQuestion(G.derive(e), ensayo);
+const jugando = [...ORBITA, ...NOCTURNO];
+const entran = ids => ids.map(x => entra(x, 'm-' + x));
+assert.match(inicio(false), /partida real.*no se puede deshacer/);
+assert.match(inicio(false, ...entran(jugando.filter(x => !['ana', 'rafa'].includes(x)))), /No han entrado todavía: Ana, Rafa\./);
+assert.match(inicio(false, ...entran(jugando)), /Han entrado todos\./);
+assert.match(inicio(false, sinIsa(), ...entran(jugando.filter(x => x !== 'isa'))), /Han entrado todos\./, 'no se espera a Isa si no viene');
+assert.match(inicio(true), /ensayo/);
+assert.doesNotMatch(inicio(true), /partida real/);
 console.log('Todo correcto');
