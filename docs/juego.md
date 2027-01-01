@@ -117,6 +117,14 @@ Hay una parte en la que los agentes participan, pero no da puntos. La última pa
 
 Las misiones secretas que quedaron pendientes todavía puede decidirlas Andrea y cambiar el resultado. Debería resolverlas antes de llegar a la última pantalla.
 
+## Ensayar
+
+Un **ensayo** es una partida que no cuenta, con el mismo contenido y las mismas reglas. Hay un único enlace de ensayo, que no cambia nunca: todos los móviles que lo abren entran en el mismo. Cada uno elige a quién representa, y Andrea también aparece en la lista. Por eso **el enlace enseña las soluciones** y no debe llegar al grupo.
+
+Todas las pantallas llevan una franja que dice «ENSAYO», con el botón «Empezar de nuevo». Al pulsarlo y confirmarlo, todos los móviles conectados vuelven a la espera sin recargar, con todo a cero y cada uno con la misma persona.
+
+Nada de lo que se hace en un ensayo afecta a la partida real, que no muestra la franja y no se puede empezar de nuevo. En un ensayo, Control comparte el enlace de ensayo; el de los jugadores solo se comparte desde la partida real. Si alguien abre un enlace de ensayo antiguo, la web le dice que ya no es válido.
+
 ## Decisiones confirmadas por Andrea
 
 El 2 de enero de 2027, Andrea aprobó este formato de tres fases. Con él:

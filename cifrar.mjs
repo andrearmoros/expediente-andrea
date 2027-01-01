@@ -1,9 +1,10 @@
-// Cifra contenido.mjs en app/contenido.enc (AES-GCM) y escribe el enlace de los jugadores y el de Andrea.
+// Cifra contenido.mjs en app/contenido.enc (AES-GCM) y escribe en enlaces.txt los dos enlaces de la fiesta y el de ensayo.
 // Uso:  node cifrar.mjs [https://direccion-de-la-web/]
 // secreto.json guarda la clave y el id de la partida real. No borrarlo ni cambiarlo: los enlaces repartidos dejarían de valer.
 import { randomBytes, createCipheriv } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import contenido from './contenido.mjs';
+import { REAL, REHEARSAL, gameLink } from './app/js/partida.js';
 
 const at = f => new URL(f, import.meta.url);
 if (!existsSync(at('secreto.json'))) {
@@ -22,17 +23,11 @@ writeFileSync(at('app/contenido.enc'), out.toString('base64'));
 
 const base = process.argv[2] || 'https://andrearmoros.github.io/expediente-andrea/';
 const objetivo = contenido.AGENTS.find(a => a.role === 'objetivo').code;
-const jugadores = extra => `${base}${extra ? '?' + extra : ''}#k=${clave}`;
-const andrea = extra => `${base}?c=${objetivo}${extra ? '&' + extra : ''}#k=${clave}`;
-const ensayo = 'partida=prueba-ensayo-' + Date.now().toString(36);
 writeFileSync(at('enlaces.txt'), `PARA LA FIESTA
-Jugadores (el mismo para todos; cada uno elige su nombre): ${jugadores('')}
-Andrea (privado, enseña las soluciones): ${andrea('')}
+Jugadores (el mismo para todos; cada uno elige su nombre): ${gameLink(REAL, base, clave)}
+Andrea (privado, enseña las soluciones): ${base}?c=${objetivo}#k=${clave}
 
-PARA ENSAYAR (partida nueva cada vez que se ejecuta cifrar.mjs; Andrea la empieza en Control). No lo repartas: enseña las misiones.
-Jugadores: ${jugadores(ensayo)}
-Andrea: ${andrea(ensayo)}
-
-Panel de pruebas (solo en este ordenador): http://localhost:5173/panel.html#k=${clave}
+PARA ENSAYAR (siempre el mismo). No lo repartas: enseña las soluciones y las misiones de todos.
+Ensayo: ${gameLink(REHEARSAL, base, clave)}
 `);
 console.log('Listo: app/contenido.enc y enlaces.txt');

@@ -1,15 +1,20 @@
 // Pantalla del móvil: agentes y Andrea (El Objetivo).
-import { GAME, AGENCIES, AGENTS, LOCKS, MISSIONS, QUIZZES, FINAL, loadData } from './data.js';
+import { GAME, AGENCIES, AGENTS, LOCKS, MISSIONS, QUIZZES, FINAL, clave, loadData } from './data.js';
 import { createStore } from './store.js';
-import { AGENTE, PASO, TEST, enlaceJugadores, partida } from './partida.js';
+import { REHEARSAL, selectGame, gameLink } from './partida.js';
+import { mountStrip } from './ensayo.js';
 import {
   derive, esc, objetivoByCode, agentById, rivalOf, winner, wallTime, startAllowed,
-  stepInfo, LAST_STEP, FINAL_STEP, lockActive, missionOpen, surpriseReady, canLaunch, secretMissionsOf, nextRescue, cluesOf, missing, activityFor
+  stepInfo, FINAL_STEP, lockActive, missionOpen, surpriseReady, canLaunch, secretMissionsOf, nextRescue, cluesOf, missing, activityFor
 } from './game.js';
 
 const $ = s => document.querySelector(s);
 
+const game = selectGame(location.search);
+const rehearsing = game === REHEARSAL;
+
 let store = null;
+let run = null;
 let me = null;
 let events = null;
 let state = null;
@@ -49,7 +54,7 @@ function toast(head, body) {
 }
 
 // ── Acceso ────────────────────────────────────────────
-const sessionKey = () => `expediente-agente-${partida()}`;
+const sessionKey = () => `expediente-agente-${rehearsing ? REHEARSAL : GAME.partida}`;
 function deviceId() {
   const key = 'expediente-movil';
   let id = localStorage.getItem(key);
@@ -64,7 +69,8 @@ const enteredElsewhere = id => [...(state.entradas[id] || [])].some(d => d !== d
 let loginHtml = '';
 function renderLogin() {
   state = derive(events);
-  const html = state.players.map(a => `<button class="btn name" data-agent="${a.id}">${esc(a.name)}${state.entradas[a.id] ? '<span>Ya ha entrado</span>' : ''}</button>`).join('');
+  const people = rehearsing ? [...AGENTS.filter(a => a.role === 'objetivo'), ...state.players] : state.players;
+  const html = people.map(a => `<button class="btn name" data-agent="${a.id}">${esc(a.name)}${state.entradas[a.id] ? '<span>Ya ha entrado</span>' : ''}</button>`).join('');
   if (html === loginHtml) return;
   $('#login-names').innerHTML = loginHtml = html;
   $('#login-text').textContent = '¿Quién eres?';
@@ -73,7 +79,7 @@ $('#login-names').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const a = agentById(b.dataset.agent);
-  const question = enteredElsewhere(a.id)
+  const question = rehearsing ? `¿Ensayar como ${a.name}? Este móvil lo recordará.` : enteredElsewhere(a.id)
     ? `${a.name} ya ha entrado en otro móvil. Si continúas, Andrea lo verá. ¿Seguro que eres ${a.name}?`
     : `¿Eres ${a.name}? Este móvil lo recordará toda la noche.`;
   if (!confirm(question)) return;
@@ -81,20 +87,14 @@ $('#login-names').addEventListener('click', e => {
   enter(a);
 });
 
-let registering = false;
+let registering = null;
 async function registerEntry() {
-  if (isAndrea() || registering || state.entradas[me.id]?.has(deviceId())) return;
-  registering = true;
+  const current = run;
+  if (isAndrea() || registering === current || state.entradas[me.id]?.has(deviceId())) return;
+  registering = current;
   try { await store.add({ type: 'roster', ref: 'entrada', value: deviceId(), agent: me.id, agency: myAgency() }); }
   catch (err) { console.error(err); }
-  finally { registering = false; }
-}
-
-let jumped = false;
-async function jumpToTestStep() {
-  if (jumped || !PASO) return;
-  jumped = true;
-  if (state.step < PASO) await store.add({ type: 'step', ref: 'salto', value: String(PASO), agent: me.id, agency: myAgency() || 'objetivo' });
+  finally { if (registering === current) registering = null; }
 }
 
 function enter(agent) {
@@ -104,10 +104,8 @@ function enter(agent) {
   $('#app').classList.remove('hidden');
   $('#badge').textContent = me.codename.replace(/^EL /, '')[0];
   $('#codename').textContent = isAndrea() ? me.codename : 'AGENTE ' + me.codename;
-  $('#view').innerHTML = '<div class="empty">Conectando…</div>';
-  const saved = localStorage.getItem(seenKey());
-  seen = new Set(JSON.parse(saved || '[]'));
-  firstRun = !saved;
+  clearView();
+  if (run) loadSeen();
   refresh();
 }
 
@@ -116,14 +114,44 @@ function refresh() {
   if (!me) return renderLogin();
   render();
   registerEntry();
-  jumpToTestStep();
+}
+
+function clearView() {
+  lastHtml = '';
+  $('#view').innerHTML = '<div class="empty">Conectando…</div>';
+}
+
+function openRun(name) {
+  const restarted = run !== null;
+  run = name;
+  events = state = shownStep = pendingMission = null;
+  loginHtml = '';
+  $('#login-names').innerHTML = '';
+  $('#login-text').textContent = 'Conectando…';
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  document.body.classList.remove('sending');
+  unread.clear();
+  clearView();
+  window.scrollTo(0, 0);
+  if (!me) return;
+  loadSeen();
+  if (restarted) firstRun = false;
+}
+
+async function restartRehearsal() {
+  try { await store.restart(); }
+  catch (err) { toast('NO SE HA EMPEZADO DE NUEVO', err.message); }
 }
 
 async function connect() {
   try {
-    store = await createStore(() => {
-      if (me) toast('SIN CONEXIÓN', 'No se reciben datos. Recarga la página.');
-      else $('#login-text').textContent = 'No se reciben datos. Recarga la página.';
+    store = await createStore(game, {
+      onRun: openRun,
+      onEvents(evs) { events = evs; refresh(); },
+      onError() {
+        if (me) toast('SIN CONEXIÓN', 'No se reciben datos. Recarga la página.');
+        else $('#login-text').textContent = 'No se reciben datos. Recarga la página.';
+      }
     });
   } catch (err) {
     console.error(err);
@@ -132,13 +160,18 @@ async function connect() {
     $('#view').innerHTML = `<div class="empty">${text}</div>`;
     return;
   }
-  store.subscribe(evs => { events = evs; refresh(); });
+  strip?.enable();
   setInterval(refresh, 5000);
 }
 
 let seen = new Set();
 let firstRun = true;
-const seenKey = () => `expediente-vistos-${partida()}-${me.id}`;
+const seenKey = () => `expediente-vistos-${run}-${me.id}`;
+function loadSeen() {
+  const saved = localStorage.getItem(seenKey());
+  seen = new Set(JSON.parse(saved || '[]'));
+  firstRun = !saved;
+}
 
 function checkNew(items) {
   const fresh = items.filter(i => !seen.has(i.id));
@@ -344,7 +377,7 @@ function viewActivity() {
 // ── Control de Andrea ─────────────────────────────────
 const agencyOptions = () => Object.entries(AGENCIES).map(([k, a]) => `<option value="${k}">${esc(a.name)} (${state.points[k]})</option>`).join('');
 function stepCard() {
-  const waiting = missing(state), early = !state.step && !startAllowed();
+  const waiting = missing(state), early = !state.step && !startAllowed(Date.now(), rehearsing);
   return `<h2>Paso actual</h2><div class="card"><div class="t">${stepName(state.step)}</div>
     <div class="x">${state.step ? `${timerText()}. El tiempo es orientativo: nada se cierra hasta que pulses «Siguiente».` : 'Nadie verá ningún reto hasta que pulses «Siguiente».'}</div>
     ${state.step ? `<div class="tries">${waiting.length ? 'Faltan: ' + esc(waiting.join(', ')) : 'No falta nadie.'}</div>` : ''}
@@ -358,16 +391,19 @@ function accessCard() {
     return `<div class="access ${n > 1 ? 'twice' : n ? 'in' : ''}"><span>${esc(a.name)}</span><span>${n > 1 ? `⚠ Ha entrado en ${n} móviles` : n ? 'Ha entrado' : 'Falta'}</span></div>`;
   };
   return `<h2>Quién ha entrado (${inside} de ${state.players.length})</h2><div class="card">${state.players.map(row).join('')}
-    <button class="btn block" data-share>Compartir enlace de jugadores</button></div>`;
+    ${rehearsing ? '<div class="tries">El enlace de ensayo enseña las soluciones y las misiones de todos. No lo mandes al grupo.</div>' : ''}
+    <button class="btn block" data-share>${rehearsing ? 'Compartir enlace de ensayo' : 'Compartir enlace de jugadores'}</button></div>`;
 }
 async function shareLink() {
-  const url = enlaceJugadores();
+  if (rehearsing && !confirm('Este es el enlace de ENSAYO: enseña las soluciones y las misiones de todos. ¿Compartirlo?')) return;
+  const url = gameLink(game, location.origin + location.pathname, clave);
+  const title = rehearsing ? 'ENSAYO de Operación Expediente Andrea (enseña las soluciones)' : 'Operación Expediente Andrea';
   if (navigator.share) {
-    try { await navigator.share({ title: 'Operación Expediente Andrea', url }); return; }
+    try { await navigator.share({ title, url }); return; }
     catch (err) { if (err.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(url); toast('ENLACE COPIADO', 'Pégalo en el grupo de los jugadores.'); }
-  catch { prompt('Copia el enlace de jugadores:', url); }
+  try { await navigator.clipboard.writeText(url); toast('ENLACE COPIADO', rehearsing ? 'Es el enlace de ensayo: enseña las soluciones.' : 'Pégalo en el grupo de los jugadores.'); }
+  catch { prompt(rehearsing ? 'Copia el enlace de ensayo (enseña las soluciones):' : 'Copia el enlace de jugadores:', url); }
 }
 function rescueCard() {
   const rows = LOCKS.filter(l => lockActive(l.id, state) && !Object.values(state.locks[l.id]).every(x => x.opened)).reverse().map(l => {
@@ -389,16 +425,10 @@ function setupCards() {
   return accessCard() + `<h2>Isa</h2><div class="card"><div class="x">${state.isa ? 'Isa juega: 5 contra 4, y NOCTURNO tiene una misión extra.' : 'Isa no viene: José juega en NOCTURNO y sois 4 contra 4.'} Déjalo decidido antes de empezar.</div>
     <div class="row"><button class="btn" data-roster="${state.isa ? 'no' : 'si'}">${state.isa ? 'Isa no viene' : 'Isa sí viene'}</button></div></div>`;
 }
-function jumpCard() {
-  if (!TEST || state.step >= LAST_STEP) return '';
-  const targets = Array.from({ length: FINAL_STEP - state.step }, (_, i) => state.step + 1 + i);
-  return `<h2>Solo en pruebas</h2><form class="card" data-jump><select name="step" data-keep="jump" aria-label="Paso">${targets.map(n => `<option value="${n}">${n}. ${stepName(n)}</option>`).join('')}</select>
-    <button class="btn block">Saltar a este paso</button></form>`;
-}
 function viewControl() {
   const decisions = state.pending.length ? '<h2>Misiones secretas por decidir</h2>' + askCards([...state.pending].sort((a, b) => b.denied - a.denied)) : '';
   if (state.over) return header() + (decisions || empty('No queda nada por decidir. Pasa las pantallas en Expediente.'));
-  if (!state.step) return stepCard() + setupCards() + jumpCard();
+  if (!state.step) return stepCard() + setupCards();
   return stepCard() + decisions + rescueCard() + surpriseCard() +
     `<h2>Enviar un mensaje</h2><form class="card" data-info><select name="target" data-keep="i-t" aria-label="Agencia">${agencyOptions()}</select>
       <input class="field" name="answer" data-keep="i-a" maxlength="180" placeholder="Verdad o mentira, tú decides" autocomplete="off" required>
@@ -406,7 +436,7 @@ function viewControl() {
     <h2>Dar o quitar puntos</h2><form class="card" data-bonus><select name="target" data-keep="b-t" aria-label="Agencia">${agencyOptions()}</select>
       <select name="value" data-keep="b-v" aria-label="Puntos">${[10, 20, 40, -10, -20, -40].map(n => `<option value="${n}">${n > 0 ? '+' : ''}${n} puntos</option>`).join('')}</select>
       <input class="field" name="answer" data-keep="b-a" maxlength="80" placeholder="Motivo (lo verán todos)" autocomplete="off">
-      <button class="btn solid block">Aplicar</button></form>` + jumpCard();
+      <button class="btn solid block">Aplicar</button></form>`;
 }
 
 // ── Final ─────────────────────────────────────────────
@@ -463,13 +493,14 @@ $('#nav').addEventListener('click', e => {
   window.scrollTo(0, 0);
 });
 
-let busy = false;
+let busy = null;
 async function send(ev) {
-  if (busy) return false;
-  busy = true;
-  try { await store.add({ ...ev, agent: me.id, agency: myAgency() || 'objetivo' }); return true; }
-  catch (err) { toast('ERROR DE TRANSMISIÓN', err.message); return false; }
-  finally { busy = false; }
+  const current = run;
+  if (!state || busy === current) return false;
+  busy = current;
+  try { await store.add({ ...ev, agent: me.id, agency: myAgency() || 'objetivo' }); return current === run; }
+  catch (err) { if (current === run) toast('ERROR DE TRANSMISIÓN', err.message); return false; }
+  finally { if (busy === current) busy = null; }
 }
 
 $('#view').addEventListener('click', async e => {
@@ -504,7 +535,6 @@ $('#view').addEventListener('submit', async e => {
   if (d.mission) {
     if (await send({ type: 'mission', mission: d.mission, target: v.target })) toast('PRUEBA ENVIADA', `Falta que ${nameOf(v.target)} lo confirme en su móvil.`);
   }
-  if ('jump' in d) await send({ type: 'step', ref: 'salto', value: v.step });
   if ('bonus' in d) {
     f.reset();
     if (await send({ type: 'bonus', target: v.target, value: v.value, answer: v.answer.trim() || undefined })) toast('HECHO', `${v.value} puntos para ${AGENCIES[v.target].name}.`);
@@ -531,6 +561,7 @@ $('#camera').addEventListener('change', async e => {
   document.body.classList.add('sending');
   try {
     const photo = await compress(file);
+    if (pendingMission !== m) return;
     if (await send({ type: 'mission', mission: m.id, photo })) {
       const entry = (state.done[m.id] || []).find(x => x.agency === myAgency());
       if (entry?.agent === me.id) toast('PRUEBA RECIBIDA', `+${entry.points} puntos para ${AGENCIES[myAgency()].name}`);
@@ -538,7 +569,7 @@ $('#camera').addEventListener('change', async e => {
       else toast('DEMASIADO TARDE', 'Ese reto ya se ha cerrado.');
     }
   } catch (err) { toast('ERROR', err.message); }
-  finally { document.body.classList.remove('sending'); pendingMission = null; }
+  finally { if (pendingMission === m) { document.body.classList.remove('sending'); pendingMission = null; } }
 });
 
 // Reduce la foto a ~900 px y JPEG para que pese poco
@@ -559,10 +590,12 @@ function compress(file, max = 900, quality = 0.72) {
 }
 
 // ── Arranque ──────────────────────────────────────────
+const strip = rehearsing ? mountStrip({ onRestart: restartRehearsal }) : null;
 try {
+  if (!game) throw new Error('Este enlace ya no es válido. Pide a Andrea el enlace actual.');
   await loadData();
-  const agent = objetivoByCode(new URLSearchParams(location.search).get('c') || '')
-    || agentById(AGENTE || localStorage.getItem(sessionKey()) || '');
+  const code = rehearsing ? '' : new URLSearchParams(location.search).get('c') || '';
+  const agent = objetivoByCode(code) || agentById(localStorage.getItem(sessionKey()) || '');
   if (agent) enter(agent); else $('#login').classList.remove('hidden');
   await connect();
 } catch (err) {

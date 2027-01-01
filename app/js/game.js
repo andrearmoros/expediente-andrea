@@ -1,6 +1,5 @@
 // Motor del juego: reglas y cálculo del estado a partir de la lista de eventos.
 import { GAME, AGENCIES, AGENTS, MISSIONS, LOCKS, CLUES, QUIZZES, MESSAGES } from './data.js';
-import { TEST } from './partida.js';
 
 const KINDS = ['photo', 'quiz', 'lock'];
 export const LAST_STEP = 9;
@@ -12,7 +11,7 @@ export function stepInfo(step) {
 }
 const lockStep = lockId => (GAME.phases.findIndex(p => p.lock === lockId) + 1) * KINDS.length;
 export const lockActive = (lockId, s) => s.step >= lockStep(lockId);
-export const startAllowed = (now = Date.now(), test = TEST) => test || now >= new Date(GAME.date + 'T12:00:00').getTime();
+export const startAllowed = (now = Date.now(), test = false) => test || now >= new Date(GAME.date + 'T12:00:00').getTime();
 export const wallTime = ts => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // ── Utilidades ────────────────────────────────────────
@@ -34,7 +33,7 @@ const perAgency = fn => Object.fromEntries(Object.keys(AGENCIES).map(k => [k, fn
 const SOLO_ANDREA = ['bonus', 'flash', 'info', 'roster'];
 const HASTA_EL_FINAL = ['mission', 'lock', 'bonus', 'info', 'flash', 'quiz'];
 
-export function derive(events, test = TEST) {
+export function derive(events) {
   const s = {
     isa: true,
     entradas: {},
@@ -108,11 +107,10 @@ export function derive(events, test = TEST) {
     if (!now && HASTA_EL_FINAL.includes(ev.type)) continue;
 
     if (ev.type === 'step') {
+      if (ev.ref === 'salto') continue;
       const n = Number(ev.value);
       if (ev.ref === 'juego') {
         if (ev.agent === 'andrea' && n === s.step + 1 && n <= FINAL_STEP) advance(ev.ts);
-      } else if (ev.ref === 'salto') {
-        while (test && s.step < Math.min(n, FINAL_STEP)) advance(ev.ts);
       } else if (s.over && n === s.page + 1) { s.page = n; s.pageTs = ev.ts; }
       continue;
     }
