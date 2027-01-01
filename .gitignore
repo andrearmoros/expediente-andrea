@@ -1,2 +1,11 @@
-panel.html
-dev-server.mjs
+# Se generan con: node cifrar.mjs
+app/contenido.enc
+enlaces.txt
+
+# Notas personales: no forman parte de la web
+mensajes_para_andrea.md
+decisiones_v3.md
+pruebas_borrador.md
+
+.claude/settings.local.json
+node_modules/

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expediente · Centro de mando</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    html, body { height: 100%; overflow: hidden; font-size: 1.15vw; }
+    .tv { height: 100vh; display: grid; grid-template-rows: auto 1fr auto; gap: 1.4vw; padding: 1.6vw 2vw 0; }
+    .tv-head { display: flex; align-items: center; justify-content: space-between; }
+    .tv-title { font-family: var(--type); font-size: 2.6vw; letter-spacing: .3vw; }
+    .tv-title small { display: block; font-size: 1vw; color: var(--dim); letter-spacing: .2vw; }
+    .countdown { text-align: right; font-size: 4.4vw; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .countdown small { display: block; font-size: .9vw; color: var(--dim); letter-spacing: .2vw; font-weight: 400; }
+    .tv-body { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 1.6vw; min-height: 0; }
+    .team { border: 2px solid var(--c); border-radius: 1vw; padding: 1.4vw; display: flex; flex-direction: column; gap: 1vw; min-height: 0; }
+    .team h3 { margin: 0; font-family: var(--type); font-weight: normal; font-size: 2.2vw; color: var(--c); letter-spacing: .2vw; }
+    .team .motto { color: var(--dim); font-size: .95vw; margin-top: -.6vw; }
+    .team .score { font-size: 7vw; font-weight: 700; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; }
+    .team .score small { font-size: 1vw; color: var(--dim); font-weight: 400; display: block; letter-spacing: .2vw; }
+    .team .locks { display: flex; gap: .8vw; }
+    .team .locks div { flex: 1; text-align: center; border: 1px solid var(--line); border-radius: .6vw; padding: .6vw 0; font-family: var(--type); font-size: 1.6vw; }
+    .team .locks div.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+    .team .members { color: var(--dim); font-size: .95vw; line-height: 1.7; margin-top: auto; }
+    .wall { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: .8vw; min-height: 0; }
+    .wall figure { margin: 0; position: relative; border-radius: .6vw; overflow: hidden; background: var(--panel); border: 2px solid var(--c, var(--line)); }
+    .wall img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .wall figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: .4vw .6vw; font-size: .8vw; background: linear-gradient(transparent, rgba(0,0,0,.85)); }
+    .wall .placeholder { display: grid; place-items: center; color: var(--dim); font-size: .9vw; text-align: center; padding: 1vw; }
+    .ticker { border-top: 1px solid var(--line); overflow: hidden; white-space: nowrap; padding: 1vw 0 1.2vw; font-size: 1.2vw; }
+    .ticker .label { display: inline-block; background: var(--red); color: #fff; padding: .2vw .8vw; margin-right: 1.2vw; font-weight: 700; letter-spacing: .15vw; }
+    .ticker .run { display: inline-block; animation: run 40s linear infinite; padding-left: 100%; }
+    @keyframes run { to { transform: translateX(-100%); } }
+    .alert { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.82); z-index: 40; text-align: center; }
+    .alert .box { font-family: var(--type); font-size: 4vw; color: var(--c, #facc15); letter-spacing: .3vw; animation: pulse 1s infinite alternate; }
+    .alert .box small { display: block; font-family: var(--mono); font-size: 1.4vw; color: var(--text); margin-top: 1vw; letter-spacing: 0; }
+    @keyframes pulse { to { transform: scale(1.04); } }
+    .final .box { animation: none; }
+  </style>
+</head>
+<body>
+  <div class="tv">
+    <div class="tv-head">
+      <div class="tv-title">OPERACIÓN EXPEDIENTE ANDREA<small>CENTRO DE MANDO · ACCESO RESTRINGIDO</small></div>
+      <div class="countdown"><span id="countdown">--:--</span><small id="count-label">PARA MEDIANOCHE</small></div>
+    </div>
+    <div class="tv-body">
+      <div class="team" id="team-0"></div>
+      <div class="wall" id="wall"></div>
+      <div class="team" id="team-1"></div>
+    </div>
+    <div class="ticker"><span class="label">ÚLTIMA HORA</span><span class="run" id="ticker"></span></div>
+  </div>
+  <div id="alert" class="alert hidden"></div>
+  <script type="module" src="js/tv.js"></script>
+</body>
+</html>

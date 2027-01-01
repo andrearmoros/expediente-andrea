@@ -1,0 +1,44 @@
+rules_version = '2';
+
+// Reglas de Firestore para Operación Expediente Andrea.
+// Se pegan en la consola: Firestore → Reglas → Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Eventos del juego: cualquier dispositivo con sesión anónima puede leerlos y añadir nuevos.
+    // Nadie puede editarlos ni borrarlos.
+    match /partidas/{partida}/eventos/{evento} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && partida.matches('^[a-z0-9-]{1,40}$')
+        && request.resource.data.keys().hasOnly(
+             ['type', 'agency', 'agent', 'uid', 'at', 'mission', 'clue', 'lock', 'answer', 'photo',
+              'ref', 'value', 'target'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.type in ['mission', 'confirm', 'buy', 'lock', 'sabotage', 'quiz',
+             'bonus', 'info', 'flash', 'roster', 'step', 'guess']
+        && request.resource.data.agency in ['orbita', 'nocturno', 'objetivo']
+        && request.resource.data.agent is string
+        && request.resource.data.agent.size() <= 30
+        && (!('mission' in request.resource.data) || (request.resource.data.mission is string && request.resource.data.mission.size() <= 30))
+        && (!('clue' in request.resource.data) || (request.resource.data.clue is string && request.resource.data.clue.size() <= 30))
+        && (!('lock' in request.resource.data) || (request.resource.data.lock is string && request.resource.data.lock.size() <= 30))
+        && (!('answer' in request.resource.data) || (request.resource.data.answer is string && request.resource.data.answer.size() <= 200))
+        && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 60))
+        && (!('value' in request.resource.data) || (request.resource.data.value is string && request.resource.data.value.size() <= 200))
+        && (!('target' in request.resource.data) || (request.resource.data.target is string && request.resource.data.target.size() <= 30))
+        && (!('photo' in request.resource.data) || (request.resource.data.photo is string
+              && request.resource.data.photo.matches('^data:image/jpeg;base64,.*')
+              && request.resource.data.photo.size() <= 700000));
+
+      allow update, delete: if false;
+    }
+
+    // Todo lo demás, cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,63 @@
+# Operación Expediente Andrea — contexto para seguir trabajando
+
+Juego web para el cumpleaños de Andrea, **3 de enero de 2027**, con 2 h 30 min de duración. Cada invitado juega en su móvil. Dos agencias, ÓRBITA y NOCTURNO, compiten por abrir tres candados.
+
+- `archivo/` (la tele y el contenido de ejemplo) es una versión antigua.
+- `decisiones_v3.md`, `pruebas_borrador.md` y `mensajes_para_andrea.md` son notas personales con datos de los invitados. No están en el repositorio, solo en el ordenador original, y no hacen falta para la web.
+
+## Empezar en otro ordenador
+Hacen falta Git y Node.js 24 o posterior. No hay dependencias que instalar.
+1. `git clone https://github.com/andrearmoros/expediente-andrea.git`
+2. `node cifrar.mjs` (genera `app/contenido.enc` y `enlaces.txt`, que no se suben)
+3. `node probar.mjs`
+
+## Archivos
+El repositorio tiene todo el código fuente y es público, por decisión de Andrea. La web publicada es solo la carpeta `app/`.
+
+| Archivo | Qué es |
+|---|---|
+| `contenido.mjs` | Todo el contenido: misiones, candados, pistas, concursos, rumores y final. Se edita aquí. |
+| `cifrar.mjs` | Cifra el contenido en `app/contenido.enc` y escribe `enlaces.txt`. Ejecutar tras cada cambio para probar en local: `node cifrar.mjs` |
+| `secreto.json` | Clave e id de la partida real. **No borrar:** sin él, los enlaces repartidos dejan de valer. |
+| `probar.mjs` | Pruebas automáticas de las reglas: `node probar.mjs` |
+| `.github/workflows/desplegar.yml` | Cifra, prueba y publica la web con cada push a `main`. |
+| `firestore.rules` | Reglas de Firebase. Se publican a mano en la consola. |
+| `app/js/data.js` | Descifra el contenido con la clave del enlace (`#k=`). |
+| `app/js/partida.js` | Partida activa y modo de prueba. |
+| `app/js/game.js` | Reloj y reglas: `derive(events)` calcula todo el estado. |
+| `app/js/store.js` | Eventos en Firestore, o en el navegador en modo local. |
+| `app/js/player.js` | Pantallas de los agentes, control de Andrea y final. |
+| `app/panel.html` | Panel de pruebas. Enseña todos los códigos: está en el repositorio, pero el despliegue lo quita de la web. |
+
+## Cómo probar
+1. `node app/dev-server.mjs`
+2. Abrir la dirección del panel que está en `enlaces.txt`.
+3. Elegir la hora simulada y entrar como cualquier agente. En modo «En este navegador» no se usa Firebase.
+
+`?hora` y `?local` solo funcionan en partidas que empiezan por `prueba`. La partida real solo se abre con la fecha y la hora de verdad.
+
+## Firebase
+- Proyecto `expediente-andrea` (plan gratuito), Firestore en Madrid y acceso anónimo.
+- Reglas nuevas publicadas y probadas el 28-12-2026.
+
+## Web
+- Dirección: https://andrearmoros.github.io/expediente-andrea/ (repositorio público `andrearmoros/expediente-andrea`).
+- Para cambiar textos: editar `contenido.mjs`, commit y push a `main`. GitHub Actions cifra, pasa las pruebas y publica; si fallan, no publica. Los enlaces no cambian.
+
+## Siguientes pasos
+1. Ensayo con 2 o 3 móviles con los enlaces de ensayo de `enlaces.txt`, con una foto hecha con la cámara.
+2. Repartir los enlaces de la fiesta, uno a cada persona.
+3. Marcar en Control si viene Isa, antes de empezar.
+
+## Hora de comienzo
+- En la partida real no pasa nada hasta que Andrea pone la hora o pulsa «Empezar ahora» en Control.
+- El contenido usa un horario base (23:00-01:30) y `game.js` lo desplaza. Las horas dentro de los textos van entre llaves: `{00:08}`.
+- Con `?hora=` en una partida de prueba se usa el horario base si nadie ha fijado otro.
+
+## Límites conocidos
+- Con el móvil bloqueado o la web cerrada no llegan avisos.
+- Alguien con conocimientos técnicos y el enlace podría leer las respuestas.
+
+## Forma de trabajar con Andrea
+- Escribe en español.
+- Andrea acepta ella misma los términos, permisos y cambios de seguridad.
