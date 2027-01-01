@@ -3,10 +3,40 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const { clave } = JSON.parse(readFileSync(new URL('secreto.json', import.meta.url)));
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.location = { hash: '#k=' + clave, search: '?partida=prueba-t' };
+globalThis.location = { hash: '#k=' + clave };
 globalThis.fetch = async () => ({ ok: true, text: async () => readFileSync(new URL('app/contenido.enc', import.meta.url), 'utf8') });
 const D = await import('./app/js/data.js'); await D.loadData();
 const G = await import('./app/js/game.js');
+const P = await import('./app/js/partida.js');
+
+for (const search of ['', '?c=x', '?utm_source=chat']) assert.equal(P.selectGame(search), 'real', search);
+for (const search of ['?partida=ensayo', '?c=x&partida=ensayo']) assert.equal(P.selectGame(search), 'ensayo', search);
+for (const search of ['?partida=', '?partida', '?partida=prueba', '?partida=prueba-ensayo-abc', '?partida=prueba-x&local=1&paso=4', '?partida=ENSAYO',
+  '?partida=ensayo-inicial', '?partida=real', '?partida=ensayo&partida=prueba-x']) assert.equal(P.selectGame(search), null, search + ' no abre ninguna partida');
+assert.equal(P.gameLink('real', 'https://x.test/', 'K'), 'https://x.test/#k=K');
+assert.equal(P.gameLink('ensayo', 'https://x.test/', 'K'), 'https://x.test/?partida=ensayo#k=K');
+
+const rules = readFileSync(new URL('firestore.rules', import.meta.url), 'utf8');
+const validGameName = new RegExp(rules.match(/partida\.matches\('(.+?)'\)/)[1]);
+const quoted = (start, end) => [...rules.split(start)[1].split(end)[0].matchAll(/'(\w+)'/g)].map(x => x[1]);
+const restart = id => P.restartRecord('ensayo', id);
+const stored = (id, ts, record) => ({ id, ts, ...record });
+const [first, second] = ['aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb'];
+const record = restart(first);
+assert(Object.keys(record).every(k => quoted('hasOnly(', ')').includes(k)));
+assert(quoted('data.type in [', ']').includes(record.type));
+assert(quoted('data.agency in [', ']').includes(record.agency));
+assert(record.agent.length <= 30 && record.ref.length <= 60 && record.value.length <= 200);
+assert.throws(() => P.restartRecord('real', first), 'la partida real no se puede empezar de nuevo');
+assert.throws(() => P.restartRecord(null, first));
+const before = P.currentRun([]), afterFirst = P.currentRun([stored('x', 1, record)]), afterSecond = P.currentRun([stored('y', 2, restart(second)), stored('x', 1, record)]);
+assert.equal(new Set(['ensayo', before, afterFirst, afterSecond]).size, 4, 'cada reinicio tiene su propio historial, distinto de la dirección fija');
+for (const name of ['ensayo', before, afterFirst, afterSecond]) assert(validGameName.test(name), name);
+assert.equal(afterSecond, P.currentRun([stored('z', 9, restart(second))]), 'vale el último reinicio, llegue en el orden que llegue');
+const tie = [stored('x', 5, record), stored('y', 5, restart(second))];
+assert.equal(P.currentRun(tie), P.currentRun([...tie].reverse()), 'dos reinicios a la vez dejan a todos en el mismo ensayo');
+for (const other of [{ ...restart(second), ref: 'juego' }, { ...restart(second), type: 'info' }, { ...restart(second), value: '../x' }, { ...restart(second), value: undefined }])
+  assert.equal(P.currentRun([stored('x', 1, record), stored('y', 2, other)]), afterFirst, 'lo que no es un reinicio no cambia de ensayo');
 
 let n = 0;
 const ev = (agent, type, x = {}) => ({ id: 'e' + ++n, ts: 1000 * n, agent, type, ...x });
@@ -22,9 +52,10 @@ assert.deepEqual([G.derive(avanza(1, 10)).step, G.derive(avanza(1, 10)).over], [
 assert.equal(G.derive([...avanza(1, 3), siguiente(4), siguiente(4)]).step, 4, 'dos toques o dos móviles no saltan un paso');
 assert.equal(G.derive([...avanza(1, 3), siguiente(5)]).step, 3, 'no se puede saltar');
 assert.equal(G.derive([siguiente(1, 'ana')]).step, 0, 'solo Andrea');
-const salto = ev('ana', 'step', { ref: 'salto', value: '6' });
-assert.equal(G.derive([salto]).step, 6);
-assert.equal(G.derive([salto], false).step, 0, 'la partida real no admite saltos');
+const salto = value => ev('andrea', 'step', { ref: 'salto', value: String(value) });
+assert.equal(G.derive([salto(6)]).step, 0, 'los saltos antiguos se ignoran');
+assert.equal(G.derive([...avanza(1, 3), salto(4)]).step, 3);
+assert.equal(G.derive([...avanza(1, 10), salto(1)]).page, 0, 'un salto antiguo no pasa las pantallas del final');
 const pagina = ev('ana', 'step', { value: '1' });
 assert.equal(G.derive([...avanza(1, 9), pagina]).page, 0);
 assert.equal(G.derive([...avanza(1, 10), { ...pagina, ts: 1000 * ++n }]).page, 1);

@@ -1,21 +1,25 @@
-// Partida activa y modo de prueba. Todo sale de la URL: no se guarda nada,
-// para que una prueba antigua no se cuele en la noche de la fiesta.
-//   ?partida=prueba-x   usa otra partida (solo si empieza por "prueba")
-//   &paso=4             salta a ese paso, del 1 al 10 (solo en partidas de prueba)
-//   &local=1            guarda los eventos en este navegador, sin Firebase (solo en pruebas)
-import { GAME, clave } from './data.js';
+export const REAL = 'real';
+export const REHEARSAL = 'ensayo';
 
-const q = new URLSearchParams(location.search);
-const pedida = q.get('partida') || '';
-export const TEST = /^prueba[a-z0-9-]{0,34}$/.test(pedida);
-export const LOCAL = TEST && q.get('local') === '1';
-export const PASO = TEST && /^([1-9]|10)$/.test(q.get('paso') || '') ? Number(q.get('paso')) : 0;
-export const AGENTE = TEST ? q.get('agente') : null;
-export const partida = () => TEST ? pedida : GAME.partida;
+export function selectGame(search) {
+  const requested = new URLSearchParams(search).getAll('partida');
+  if (!requested.length) return REAL;
+  return requested.length === 1 && requested[0] === REHEARSAL ? REHEARSAL : null;
+}
 
-export function enlaceJugadores() {
-  const prueba = new URLSearchParams();
-  if (TEST) for (const k of ['partida', 'local']) if (q.get(k)) prueba.set(k, q.get(k));
-  const params = prueba.toString();
-  return location.origin + location.pathname + (params ? '?' + params : '') + '#k=' + clave;
+export const gameLink = (game, base, key) => `${base}${game === REHEARSAL ? '?partida=' + REHEARSAL : ''}#k=${key}`;
+
+const RESTART = 'reinicio';
+const runName = id => `${REHEARSAL}-${id}`;
+
+export function restartRecord(game, id) {
+  if (game !== REHEARSAL) throw new Error('Solo se puede empezar de nuevo un ensayo.');
+  return { type: 'step', ref: RESTART, value: id, agent: 'andrea', agency: 'objetivo' };
+}
+
+export function currentRun(restarts) {
+  const latest = restarts
+    .filter(r => r.type === 'step' && r.ref === RESTART && typeof r.value === 'string' && /^[a-z0-9]{1,32}$/.test(r.value))
+    .reduce((a, b) => !a || b.ts > a.ts || b.ts === a.ts && b.id > a.id ? b : a, null);
+  return runName(latest ? latest.value : 'inicial');
 }
