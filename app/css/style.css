@@ -95,6 +95,9 @@ h2:first-child { margin-top: 4px; }
 .msg .h { font-size: 11px; color: var(--dim); letter-spacing: 1px; }
 .msg .h b { color: var(--accent); font-weight: 700; }
 .msg .b { margin-top: 4px; line-height: 1.45; }
+.msg.todos { border-color: var(--dim); }
+.msg.agente { border-color: #facc15; }
+.msg .scope { float: right; }
 .msg.new .b { animation: blink 1s 3; }
 @keyframes blink { 50% { color: var(--accent); } }
 
@@ -114,7 +117,6 @@ h2:first-child { margin-top: 4px; }
 .clue { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px dashed var(--line); }
 .clue:first-of-type { border-top: none; }
 .clue .tx { flex: 1; font-size: 14px; line-height: 1.4; }
-.clue .tx.hiddenclue { color: var(--dim); letter-spacing: 2px; }
 .clue .btn { padding: 8px 10px; font-size: 12px; white-space: nowrap; }
 
 /* Navegación inferior */
@@ -141,6 +143,8 @@ nav button .dot { position: absolute; top: 8px; right: calc(50% - 18px); width: 
 @keyframes drop { from { transform: translateY(-120%); } }
 
 .banner { text-align: center; padding: 10px; border: 1px dashed var(--dim); border-radius: 10px; color: var(--dim); margin-bottom: 14px; font-size: 13px; }
+.banner.step { border-style: solid; border-color: var(--accent); line-height: 1.5; }
+.banner.step b { color: var(--accent); }
 .sending { opacity: .5; pointer-events: none; }
 
 /* Marcador */

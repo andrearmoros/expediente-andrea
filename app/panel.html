@@ -17,7 +17,7 @@
     <h2>Panel de pruebas</h2>
     <p class="empty">Solo para este ordenador: entra como cualquier agente. No se publica.</p>
     <div class="card">
-      <label>Hora simulada <select id="hora"></select></label>
+      <label>Paso (para volver atrás se crea otra partida) <select id="paso"></select></label>
       <label>Datos <select id="modo"><option value="1">En este navegador (sin Firebase)</option><option value="">Firebase</option></select></label>
       <label>Partida (tiene que empezar por «prueba») <input class="field" id="partida"></label>
     </div>
@@ -25,19 +25,28 @@
   </main>
   <script type="module">
     import { AGENTS, AGENCIES, loadData } from './js/data.js';
+    import { stepInfo, FINAL_STEP } from './js/game.js';
     const $ = id => document.getElementById(id);
     try {
       await loadData();
-      $('hora').innerHTML = ['22:50', '23:00', '23:21', '23:46', '23:57', '00:14', '00:31', '00:45', '00:57', '01:16', '01:31', '']
-        .map(h => `<option value="${h}">${h || 'Hora real'}</option>`).join('');
-      $('partida').value = 'prueba-' + Date.now().toString(36);
+      const names = { photo: 'Foto', quiz: 'Concurso', lock: 'Candado' };
+      const label = n => n === 0 ? 'Espera' : n === FINAL_STEP ? 'Expediente' : `Fase ${stepInfo(n).phase} · ${names[stepInfo(n).kind]}`;
+      $('paso').innerHTML = Array.from({ length: FINAL_STEP + 1 }, (_, n) => `<option value="${n}">${n}. ${label(n)}</option>`).join('');
+      const newGame = () => { $('partida').value = 'prueba-' + Date.now().toString(36); };
+      newGame();
       const draw = () => {
-        const q = `partida=${encodeURIComponent($('partida').value)}&hora=${$('hora').value}&local=${$('modo').value}`;
+        const q = `partida=${encodeURIComponent($('partida').value)}&paso=${$('paso').value}&local=${$('modo').value}`;
         $('agents').innerHTML = AGENTS.map(a => `<tr><td>${a.name}</td><td>${a.codename}</td>
           <td>${a.agency ? AGENCIES[a.agency].name : 'OBJETIVO'}</td>
           <td><a href="index.html?${a.role === 'objetivo' ? 'c=' + a.code : 'agente=' + a.id}&${q}" target="_blank">Entrar</a></td></tr>`).join('');
       };
-      ['hora', 'modo', 'partida'].forEach(i => $(i).addEventListener('input', draw));
+      let previous = 0;
+      $('paso').addEventListener('input', () => {
+        const step = Number($('paso').value);
+        if (step < previous) newGame();
+        previous = step;
+      });
+      ['paso', 'modo', 'partida'].forEach(i => $(i).addEventListener('input', draw));
       draw();
     } catch (e) { $('agents').innerHTML = `<tr><td>${e.message} La dirección está en enlaces.txt.</td></tr>`; }
   </script>

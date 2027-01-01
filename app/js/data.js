@@ -1,6 +1,6 @@
 // Carga y descifra el contenido del juego. Aquí no hay nada privado:
 // el contenido está en contenido.enc y la clave viaja en el enlace (#k=...).
-export let GAME, AGENCIES, AGENTS, MISSIONS, LOCKS, CLUES, FAKES, QUIZZES, MESSAGES, FINAL;
+export let GAME, AGENCIES, AGENTS, MISSIONS, LOCKS, CLUES, QUIZZES, MESSAGES, FINAL;
 export let clave = null;
 
 const KEY = 'expediente-clave';
@@ -21,5 +21,5 @@ export async function loadData() {
   } catch { throw new Error('El enlace no es correcto. Pide que te lo manden otra vez.'); }
   localStorage.setItem(KEY, key);
   clave = key;
-  ({ GAME, AGENCIES, AGENTS, MISSIONS, LOCKS, CLUES, FAKES, QUIZZES, MESSAGES, FINAL } = data);
+  ({ GAME, AGENCIES, AGENTS, MISSIONS, LOCKS, CLUES, QUIZZES, MESSAGES, FINAL } = data);
 }

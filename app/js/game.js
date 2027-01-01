@@ -1,46 +1,19 @@
 // Motor del juego: reglas y cálculo del estado a partir de la lista de eventos.
-import { GAME, AGENCIES, AGENTS, MISSIONS, LOCKS, CLUES, FAKES, QUIZZES, MESSAGES } from './data.js';
-import { HORA } from './partida.js';
+import { GAME, AGENCIES, AGENTS, MISSIONS, LOCKS, CLUES, QUIZZES, MESSAGES } from './data.js';
+import { TEST } from './partida.js';
 
-// ── Reloj ─────────────────────────────────────────────
-// Minutos desde las 00:00 del día de la fiesta. Las horas antes de las 12:00 son ya del día siguiente.
-export function mins(hhmm) {
-  let [h, m] = hhmm.split(':').map(Number);
-  if (h < 12) h += 24;
-  return h * 60 + m;
+const KINDS = ['photo', 'quiz', 'lock'];
+export const LAST_STEP = 9;
+export const FINAL_STEP = LAST_STEP + 1;
+export function stepInfo(step) {
+  if (step < 1 || step > LAST_STEP) return null;
+  const phase = Math.ceil(step / KINDS.length), kind = KINDS[(step - 1) % KINDS.length];
+  return { phase, kind, ref: GAME.phases[phase - 1][kind], minutes: GAME.minutes[kind] };
 }
-const loadedAt = Date.now();
-// 00:00 del día de la fiesta, en hora real o simulada
-const wallStart = () => HORA ? loadedAt - mins(HORA) * 60000 : new Date(GAME.date + 'T00:00:00').getTime();
-export const wallMins = () => (Date.now() - wallStart()) / 60000;
-const hhmm = m => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-export const wallTime = ts => hhmm((ts - wallStart()) / 60000);
-
-// Comienzo elegido por Andrea, en minutos desde las 00:00 del día de la fiesta. null = todavía no hay hora.
-// Todo el contenido usa el horario base (GAME.start) y se desplaza la diferencia.
-let startAt = null;
-function readStart(events) {
-  startAt = HORA ? mins(GAME.start) : null;            // en las pruebas con hora simulada, el horario base
-  let last = -Infinity;
-  for (const ev of events) {
-    if (ev.type === 'flash' && ev.ref === 'inicio' && ev.agent === 'andrea' && ev.ts >= last && /^\d{1,4}$/.test(ev.value)) {
-      last = ev.ts; startAt = Number(ev.value);
-    }
-  }
-}
-export const scheduled = () => startAt !== null;
-const shift = () => startAt - mins(GAME.start);
-const LEJOS = 3650 * 86400000;
-const dayStart = () => scheduled() ? wallStart() + shift() * 60000 : Date.now() + LEJOS;
-export const tsOf = at => dayStart() + mins(at) * 60000;
-export const nowMins = () => (Date.now() - dayStart()) / 60000;   // en horario base
-export const show = at => scheduled() ? hhmm(mins(at) + shift()) : '--:--';
-export const showText = t => t.replace(/\{(\d\d:\d\d)\}/g, (_, at) => show(at));
-export const clockText = () => wallTime(Date.now());
-export const isOpen = at => nowMins() >= mins(at);
-export const started = () => isOpen(GAME.start);
-export const gameOver = () => isOpen(GAME.end);
-export const inTruce = () => isOpen(GAME.truce.from) && !isOpen(GAME.truce.to);
+const lockStep = lockId => (GAME.phases.findIndex(p => p.lock === lockId) + 1) * KINDS.length;
+export const lockActive = (lockId, s) => s.step >= lockStep(lockId);
+export const startAllowed = (now = Date.now(), test = TEST) => test || now >= new Date(GAME.date + 'T12:00:00').getTime();
+export const wallTime = ts => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // ── Utilidades ────────────────────────────────────────
 const words = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
@@ -59,27 +32,27 @@ const perAgency = fn => Object.fromEntries(Object.keys(AGENCIES).map(k => [k, fn
 
 // ── Estado derivado ───────────────────────────────────
 const SOLO_ANDREA = ['bonus', 'flash', 'info', 'roster'];
-const HASTA_EL_FINAL = ['mission', 'buy', 'lock', 'sabotage', 'bonus', 'info', 'flash', 'quiz'];
+const HASTA_EL_FINAL = ['mission', 'lock', 'bonus', 'info', 'flash', 'quiz'];
 
-export function derive(events) {
-  readStart(events);
+export function derive(events, test = TEST) {
   const s = {
     isa: true,
     entradas: {},
+    step: 0, stepTs: 0, over: false,
+    stepTimes: {},
+    page: 0, pageTs: 0,
     points: perAgency(() => 0),
-    done: {},          // missionId -> [{agency, agent, ts, photo}]
-    pending: [],       // pruebas que esperan la confirmación de un rival
-    rejected: {},      // missionId -> veces que un rival la ha desmentido
-    bought: perAgency(() => new Set()),
-    intel: perAgency(() => []),      // información recibida: sabotajes y lo que vende Andrea
-    sabotaged: perAgency(() => new Set()),
-    locks: Object.fromEntries(LOCKS.map(l => [l.id, perAgency(() => ({ tries: 0, fails: [], opened: false, rank: 0 }))])),
-    flashes: {},       // relámpagos que ha lanzado Andrea: id -> hora
-    answers: {},       // concurso/pregunta -> {agente: respuesta}
+    done: {},
+    pending: [],
+    rejected: {},
+    won: Object.fromEntries(LOCKS.map(l => [l.id, perAgency(() => 0)])),
+    rescued: Object.fromEntries(LOCKS.map(l => [l.id, 0])),
+    locks: Object.fromEntries(LOCKS.map(l => [l.id, perAgency(() => ({ tries: 0, fails: [], opened: false }))])),
+    surprises: {},
+    answers: {},
     quizResult: {},    // concurso -> {agencia: {hits, total, points}}
     guesses: {},       // frase del final -> {agente: autor}
-    step: 0, stepTs: 0,
-    photos: [], feed: []
+    photos: [], feed: [], notices: []
   };
   // La lista de quién juega se aplica a toda la partida, sea cual sea el momento en que se marque.
   for (const ev of events) if (ev.type === 'roster' && ev.agent === 'andrea') s.isa = ev.value !== 'no';
@@ -88,36 +61,59 @@ export function derive(events) {
   s.players = AGENTS.filter(a => a.agency && (s.isa || a.id !== 'isa'));
   s.team = agency => s.players.filter(a => s.agencyOf(a.id) === agency);
 
-  const say = (ts, text) => s.feed.push({ ts, text });
+  const say = (ts, text) => s.feed.push({ id: 'feed-' + s.feed.length, ts, text });
+  const notify = notice => s.notices.push(notice);
   const award = (m, ev) => {
-    (s.done[m.id] ||= []).push({ agency: ev.agency, agent: ev.agent, ts: ev.ts, photo: ev.photo });
-    s.points[ev.agency] += m.points;
+    const list = s.done[m.id] ||= [], points = GAME.missionPoints[m.type][list.length];
+    list.push({ agency: ev.agency, agent: ev.agent, ts: ev.ts, photo: ev.photo, points });
+    s.points[ev.agency] += points;
     if (ev.photo) s.photos.push({ src: ev.photo, agency: ev.agency, agent: ev.agent, mission: m.title, ts: ev.ts });
     say(ev.ts, m.type === 'personal'
-      ? `${AGENCIES[ev.agency].name} ha completado una misión secreta (+${m.points})`
-      : `${AGENCIES[ev.agency].name} completa «${m.title}» (+${m.points})`);
+      ? `${AGENCIES[ev.agency].name} ha completado una misión secreta (+${points})`
+      : `${AGENCIES[ev.agency].name} completa «${m.title}» (+${points})`);
+  };
+  const winClue = (agency, ts) => {
+    const l = byId(LOCKS, GAME.phases[stepInfo(s.step).phase - 1].lock), count = ++s.won[l.id][agency];
+    notify({ id: `clue-${l.id}-${count}`, ts, scope: 'agencia', agency, from: '🔎 PISTA GANADA',
+      text: `Tu agencia tiene una pista del Candado ${l.n}. Aparecerá en Candados cuando se active.` });
+  };
+  const closeQuiz = (q, ts) => {
+    const res = s.quizResult[q.id] = {};
+    for (const k of Object.keys(AGENCIES)) {
+      const team = s.team(k), total = team.length * q.questions.length;
+      const hits = q.questions.reduce((n, x) =>
+        n + team.filter(a => x.answer.includes(s.answers[q.id + '-' + x.id]?.[a.id])).length, 0);
+      const points = total ? Math.round(GAME.quizPoints * hits / total) : 0;
+      s.points[k] += points;
+      res[k] = { hits, total, points };
+      say(ts, `${AGENCIES[k].name} suma ${points} puntos en «${q.title}»`);
+    }
+    for (const k of Object.keys(AGENCIES)) {
+      const mine = res[k], other = res[rivalOf(k)];
+      if (mine.hits && mine.hits * other.total >= other.hits * mine.total) winClue(k, ts);
+    }
+  };
+  const advance = ts => {
+    const info = stepInfo(s.step);
+    if (info?.kind === 'quiz') closeQuiz(byId(QUIZZES, info.ref), ts);
+    s.step++;
+    s.stepTs = s.stepTimes[s.step] = ts;
+    s.over = s.step === FINAL_STEP;
   };
 
-  const all = [...events].map(e => ({ ...e, agency: s.agencyOf(e.agent) }));
-  for (const q of QUIZZES) if (isOpen(q.until)) all.push({ type: 'quizend', quiz: q, ts: tsOf(q.until) });
-  all.sort((a, b) => a.ts - b.ts);
-  const end = tsOf(GAME.end);
+  const all = events.map(e => ({ ...e, agency: s.agencyOf(e.agent) })).sort((a, b) => a.ts - b.ts);
 
   for (const ev of all) {
-    if (ev.ts >= end && HASTA_EL_FINAL.includes(ev.type)) continue;
+    const now = stepInfo(s.step);
+    if (!now && HASTA_EL_FINAL.includes(ev.type)) continue;
 
-    if (ev.type === 'quizend') {
-      const q = ev.quiz;
-      s.quizResult[q.id] = {};
-      for (const k of Object.keys(AGENCIES)) {
-        const team = s.team(k), total = team.length * q.questions.length;
-        const hits = q.questions.reduce((n, x) =>
-          n + team.filter(a => x.answer.includes(s.answers[q.id + '-' + x.id]?.[a.id])).length, 0);
-        const points = total ? Math.round(GAME.quizPoints * hits / total) : 0;
-        s.points[k] += points;
-        s.quizResult[q.id][k] = { hits, total, points };
-        say(ev.ts, `${AGENCIES[k].name} suma ${points} puntos en «${q.title}»`);
-      }
+    if (ev.type === 'step') {
+      const n = Number(ev.value);
+      if (ev.ref === 'juego') {
+        if (ev.agent === 'andrea' && n === s.step + 1 && n <= FINAL_STEP) advance(ev.ts);
+      } else if (ev.ref === 'salto') {
+        while (test && s.step < Math.min(n, FINAL_STEP)) advance(ev.ts);
+      } else if (s.over && n === s.page + 1) { s.page = n; s.pageTs = ev.ts; }
       continue;
     }
 
@@ -128,83 +124,73 @@ export function derive(events) {
         s.points[ev.target] += n;
         say(ev.ts, `El Objetivo ${n < 0 ? 'quita' : 'da'} ${Math.abs(n)} puntos a ${target.name}${ev.answer ? ': ' + ev.answer : ''}`);
       }
-      if (ev.type === 'info' && target && n >= 0 && n <= 100) {
+      if (ev.type === 'info' && ev.clue) {
         const c = byId(CLUES, ev.clue);
-        s.points[ev.target] -= n;
-        s.intel[ev.target].push({ id: ev.id, ts: ev.ts, lock: c?.lock || null, text: c ? c.text : ev.answer || '' });
-        if (n) say(ev.ts, `${target.name} ha comprado información (−${n})`);
+        if (!c || !lockActive(c.lock, s) || nextRescue(c.lock, s) !== c) continue;
+        s.rescued[c.lock]++;
+        notify({ id: 'rescue-' + c.id, ts: ev.ts, scope: 'todos', from: `🔎 PISTA DEL CANDADO ${byId(LOCKS, c.lock).n}`, text: c.text, go: 'candados' });
+      } else if (ev.type === 'info' && target && ev.answer) {
+        notify({ id: 'info-' + ev.id, ts: ev.ts, scope: 'agencia', agency: ev.target, from: '📡 MENSAJE DE EL OBJETIVO', text: ev.answer });
       }
       if (ev.type === 'flash') {
         const m = byId(MISSIONS, ev.ref);
-        if (m?.manual && !s.flashes[m.id]) { s.flashes[m.id] = ev.ts; say(ev.ts, `⚡ RELÁMPAGO: ${m.title}`); }
+        if (!m || !canLaunch(m, s)) continue;
+        s.surprises[m.id] = s.step;
+        notify({ id: 'surprise-' + m.id, ts: ev.ts, scope: 'todos', from: '⚡ MISIÓN SORPRESA', text: `${m.title}: ${m.text}`, go: 'misiones' });
       }
       continue;
     }
 
     if (ev.type === 'confirm') {
       const p = s.pending.find(x => x.id === ev.ref);
-      if (!p || (ev.agent !== p.target && ev.agent !== 'andrea')) continue;
+      if (!p) continue;
+      const decides = ev.agent === 'andrea';
+      if (!decides && (ev.agent !== p.target || p.denied)) continue;
+      if (ev.value !== 'si' && !decides) {
+        p.denied = true;
+        notify({ id: 'denied-' + p.id, ts: ev.ts, scope: 'agente', agent: p.agent, from: 'VERIFICACIÓN', text: `${agentById(p.target).codename} lo ha desmentido. Decide El Objetivo.`, go: 'misiones' });
+        continue;
+      }
       s.pending = s.pending.filter(x => x !== p);
       if (ev.value === 'si') award(byId(MISSIONS, p.mission), { ...p, ts: ev.ts });
       else {
         s.rejected[p.mission] = (s.rejected[p.mission] || 0) + 1;
-        say(ev.ts, `Desmentido: ${AGENCIES[p.agency].name} se queda sin los puntos de una misión secreta`);
+        notify({ id: 'rejected-' + p.id, ts: ev.ts, scope: 'agente', agent: p.agent, from: 'VERIFICACIÓN', text: 'El Objetivo no da por buena tu misión secreta. Puedes volver a intentarlo.', go: 'misiones' });
       }
       continue;
     }
 
     if (ev.type === 'guess') { (s.guesses[ev.ref] ||= {})[ev.agent] = ev.value; continue; }
-    if (ev.type === 'step') {
-      const n = Number(ev.value);
-      if (n === s.step + 1 && ev.ts >= end) { s.step = n; s.stepTs = ev.ts; }
-      continue;
-    }
 
     const ag = AGENCIES[ev.agency];
     if (!ag) continue;
-    const rival = rivalOf(ev.agency);
 
     if (ev.type === 'mission') {
       const m = byId(MISSIONS, ev.mission);
       if (!m) continue;
       const list = s.done[m.id] || [];
-      if (m.type === 'personal' && (list.length || m.agent !== ev.agent)) continue;
-      if (m.type === 'relampago' && list.length) continue;
-      if (m.type === 'agencia' && list.some(d => d.agency === ev.agency)) continue;
-      if (m.proof === 'foto') { if (ev.photo) award(m, ev); continue; }
-      if (s.pending.some(p => p.mission === m.id) || s.agencyOf(ev.target) !== rival) continue;
-      s.pending.push({ id: ev.id, mission: m.id, agent: ev.agent, agency: ev.agency, target: ev.target, ts: ev.ts });
+      if (m.type === 'personal') {
+        if (list.length || m.agent !== ev.agent || s.pending.some(p => p.mission === m.id)
+          || s.agencyOf(ev.target) !== rivalOf(ev.agency)) continue;
+        s.pending.push({ id: ev.id, mission: m.id, agent: ev.agent, agency: ev.agency, target: ev.target, ts: ev.ts, denied: false });
+        continue;
+      }
+      if (!ev.photo || !missionOpen(m, s) || list.some(d => d.agency === ev.agency)) continue;
+      award(m, ev);
+      if (m.type === 'fase') winClue(ev.agency, ev.ts);
     }
 
-    if (ev.type === 'quiz') (s.answers[ev.ref] ||= {})[ev.agent] = ev.value;
-
-    if (ev.type === 'buy') {
-      const c = byId(CLUES, ev.clue);
-      if (!c?.cost || s.bought[ev.agency].has(c.id) || s.points[ev.agency] < c.cost) continue;
-      s.bought[ev.agency].add(c.id);
-      s.points[ev.agency] -= c.cost;
-      say(ev.ts, `${ag.name} ha comprado información (−${c.cost})`);
-    }
-
-    if (ev.type === 'sabotage') {
-      if (!FAKES[ev.lock] || s.sabotaged[ev.agency].has(ev.lock) || s.locks[ev.lock][rival].opened
-        || s.points[ev.agency] < GAME.sabotageCost) continue;
-      s.sabotaged[ev.agency].add(ev.lock);
-      s.points[ev.agency] -= GAME.sabotageCost;
-      s.intel[rival].push({ id: ev.id, ts: ev.ts, lock: ev.lock, text: FAKES[ev.lock] });
-      say(ev.ts, `${ag.name} ha comprado información (−${GAME.sabotageCost})`);   // el rival no debe notarlo
-    }
+    if (ev.type === 'quiz' && now.kind === 'quiz' && String(ev.ref).startsWith(now.ref + '-')) (s.answers[ev.ref] ||= {})[ev.agent] = ev.value;
 
     if (ev.type === 'lock') {
       const l = byId(LOCKS, ev.lock);
-      if (!l) continue;
+      if (!l || !lockActive(l.id, s)) continue;
       const st = s.locks[l.id][ev.agency];
-      if (st.opened || st.tries >= GAME.maxTries) continue;
+      if (st.opened) continue;
       st.tries++;
       if (lockMatches(l, ev.answer || '')) {
+        const bonus = GAME.lockBonus[s.locks[l.id][rivalOf(ev.agency)].opened ? 1 : 0];
         st.opened = true;
-        st.rank = 1 + Object.values(s.locks[l.id]).filter(x => x.opened && x !== st).length;
-        const bonus = GAME.lockBonus[st.rank - 1] || 0;
         s.points[ev.agency] += bonus;
         say(ev.ts, `🔓 ${ag.name} ABRE EL CANDADO ${l.n} (+${bonus})`);
       } else {
@@ -217,30 +203,43 @@ export function derive(events) {
   return s;
 }
 
-// ── Relámpagos ────────────────────────────────────────
-// Los programados van con el reloj del juego; los de Andrea duran flashMinutes desde que los lanza.
-export function flashInfo(m, s) {
-  if (m.manual) {
-    const ts = s.flashes[m.id];
-    if (!ts) return { launched: false, active: false };
-    const until = ts + GAME.flashMinutes * 60000;
-    return { launched: true, active: Date.now() < until && !gameOver(), left: Math.ceil((until - Date.now()) / 60000), ts };
-  }
-  const launched = isOpen(m.at);
-  return { launched, active: launched && !isOpen(m.until), left: Math.ceil(mins(m.until) - nowMins()), ts: tsOf(m.at) };
+export const missionOpen = (m, s) => m.type === 'sorpresa' ? !s.over && s.surprises[m.id] === s.step : stepInfo(s.step)?.ref === m.id;
+export const surpriseReady = (m, s) => !m.afterLock || Object.values(s.locks[m.afterLock]).every(x => x.opened);
+export const canLaunch = (m, s) => m.type === 'sorpresa' && !s.surprises[m.id] && stepInfo(s.step)?.kind === 'lock' && surpriseReady(m, s);
+export const secretMissionsOf = (agent, s) => s.step ? MISSIONS.filter(m => m.type === 'personal' && m.agent === agent.id && (s.isa || !m.onlyIsa)) : [];
+export const nextRescue = (lockId, s) => CLUES.find(c => c.lock === lockId && c.rescue === s.rescued[lockId] + 1);
+export function cluesOf(agency, lockId, s) {
+  if (!lockActive(lockId, s)) return [];
+  const mine = CLUES.filter(c => c.lock === lockId);
+  return [
+    ...mine.filter(c => c.won <= s.won[lockId][agency]).sort((a, b) => a.won - b.won),
+    ...mine.filter(c => c.rescue <= s.rescued[lockId]).sort((a, b) => a.rescue - b.rescue)
+  ];
 }
-// Los relámpagos con afterLock esperan a que las dos agencias hayan resuelto ese candado.
-export const flashAllowed = (m, s) => !m.afterLock ||
-  Object.values(s.locks[m.afterLock]).every(x => x.opened || x.tries >= GAME.maxTries);
+export function missing(s) {
+  const info = stepInfo(s.step);
+  if (!info) return [];
+  if (info.kind === 'quiz') {
+    const refs = byId(QUIZZES, info.ref).questions.map(x => info.ref + '-' + x.id);
+    return s.players.filter(a => refs.some(r => !s.answers[r]?.[a.id])).map(a => a.name);
+  }
+  const ready = k => info.kind === 'lock' ? s.locks[info.ref][k].opened : (s.done[info.ref] || []).some(d => d.agency === k);
+  return Object.keys(AGENCIES).filter(k => !ready(k)).map(k => AGENCIES[k].name);
+}
 
-// ── Qué ve cada uno ───────────────────────────────────
-export const visibleMessages = () => MESSAGES.filter(m => isOpen(m.at));
-export function missionsFor(agent, s) {
-  return MISSIONS.filter(m => {
-    if (m.onlyIsa && !s.isa) return false;
-    if (m.type === 'relampago') return flashInfo(m, s).launched;
-    return isOpen(m.at) && (m.type !== 'personal' || m.agent === agent.id);
-  });
+export function activityFor(agent, s) {
+  const agency = s.agencyOf(agent.id);
+  const visible = n => n.scope === 'todos' || n.scope === 'agencia' && n.agency === agency || n.scope === 'agente' && n.agent === agent.id;
+  const asked = s.over ? [] : s.pending.filter(p => p.target === agent.id && !p.denied).map(p => ({
+    id: 'ask-' + p.id, ts: p.ts, scope: 'agente', from: 'VERIFICACIÓN', go: 'misiones',
+    text: `${agentById(p.agent).codename} dice que has participado en su misión. Confírmalo o desmiéntelo en Misiones.`
+  }));
+  return [
+    ...MESSAGES.filter(m => m.step <= s.step).map(m => ({ id: m.id, ts: s.stepTimes[m.step], scope: 'todos', from: m.from, text: m.text })),
+    ...asked, ...s.notices.filter(visible)
+  ].map(i => ({ ...i, alert: true }))
+    .concat(s.over ? [] : s.feed.map(f => ({ ...f, scope: 'todos', from: 'MARCADOR', alert: false })).reverse())
+    .sort((a, b) => b.ts - a.ts);
 }
 export function winner(s) {
   const [a, b] = Object.keys(AGENCIES);

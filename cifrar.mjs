@@ -24,12 +24,12 @@ const base = process.argv[2] || 'https://andrearmoros.github.io/expediente-andre
 const objetivo = contenido.AGENTS.find(a => a.role === 'objetivo').code;
 const jugadores = extra => `${base}${extra ? '?' + extra : ''}#k=${clave}`;
 const andrea = extra => `${base}?c=${objetivo}${extra ? '&' + extra : ''}#k=${clave}`;
-const ensayo = 'partida=prueba-ensayo&hora=23:40';
+const ensayo = 'partida=prueba-ensayo-' + Date.now().toString(36);
 writeFileSync(at('enlaces.txt'), `PARA LA FIESTA
 Jugadores (el mismo para todos; cada uno elige su nombre): ${jugadores('')}
 Andrea (privado, enseña las soluciones): ${andrea('')}
 
-PARA ENSAYAR (empieza como si fueran las 23:40; al recargar vuelve a esa hora). No lo repartas: enseña las misiones.
+PARA ENSAYAR (partida nueva cada vez que se ejecuta cifrar.mjs; Andrea la empieza en Control). No lo repartas: enseña las misiones.
 Jugadores: ${jugadores(ensayo)}
 Andrea: ${andrea(ensayo)}
 

@@ -19,10 +19,12 @@ async function firestoreStore(onError) {
   let events = null;      // null hasta la primera respuesta del servidor
   const subs = new Set();
   onSnapshot(ref, snap => {
-    // 'estimate' da una hora provisional a lo recién enviado hasta que responde el servidor.
+    const confirmed = snap.docs.filter(d => !d.metadata.hasPendingWrites).map(d => d.data().at?.toMillis?.() ?? 0);
+    const lastConfirmed = confirmed.reduce((a, b) => Math.max(a, b), 0);
     events = snap.docs.map(d => {
       const data = d.data({ serverTimestamps: 'estimate' });
-      return { ...data, id: d.id, ts: data.at?.toMillis?.() ?? Date.now() };
+      const ts = data.at?.toMillis?.() ?? Date.now();
+      return { ...data, id: d.id, ts: d.metadata.hasPendingWrites ? Math.max(ts, lastConfirmed + 1) : ts };
     });
     subs.forEach(fn => fn(events));
   }, err => { console.error('Firestore:', err); onError(err); });

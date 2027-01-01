@@ -9,7 +9,7 @@ Invitado que juega, con un nombre en clave y una agencia asignados.
 _Avoid_: jugador, usuario
 
 **Agencia**:
-Cada uno de los dos bandos que compiten, ÓRBITA y NOCTURNO. Los puntos, los intentos y las pistas son de la agencia, no del agente.
+Cada uno de los dos bandos que compiten, ÓRBITA y NOCTURNO. Los puntos y las pistas son de la agencia, no del agente.
 _Avoid_: equipo, grupo
 
 **Rival**:
@@ -30,51 +30,47 @@ _Avoid_: tarea, desafío
 Misión que solo ve el agente al que se le ha asignado.
 _Avoid_: misión personal, misión individual
 
-**Misión de agencia**:
-Misión común que cada agencia puede completar una vez.
-_Avoid_: misión de equipo, misión grupal
+**Reto de agencia**:
+Lo que toda la agencia hace a la vez en los dos primeros pasos de una fase: la foto y el concurso. Da puntos y puede dar una pista.
+_Avoid_: misión de equipo, misión grupal, misión de agencia
 
-**Relámpago**:
-Misión con tiempo limitado que solo puntúa para la primera agencia que la completa.
-_Avoid_: misión flash, misión rápida
+**Misión sorpresa**:
+Misión con foto que El Objetivo lanza durante un candado y que se cierra al acabar ese paso. Da puntos, pero no pistas.
+_Avoid_: relámpago, misión flash, misión rápida
 
 **Prueba**:
 Lo que demuestra que una misión se ha cumplido: una foto o la verificación de un rival.
 _Avoid_: evidencia, justificante
 
 **Verificación**:
-Respuesta con la que un rival, o El Objetivo, confirma o desmiente que una misión secreta se ha cumplido.
+Respuesta con la que un rival confirma o desmiente que una misión secreta se ha cumplido. Si la desmiente o no contesta, decide El Objetivo.
 _Avoid_: validación, aprobación
 
 **Concurso**:
-Serie de preguntas con hora de cierre que cada agente contesta por su cuenta y puntúa para su agencia.
+Serie de preguntas que cada agente contesta por su cuenta y puntúa para su agencia.
 _Avoid_: quiz, test, trivial
 
 ## Candados e información
 
 **Candado**:
-Enigma que cada agencia intenta resolver por separado, con intentos limitados.
+Enigma que cierra cada fase y que cada agencia intenta resolver por separado, sin límite de respuestas.
 _Avoid_: acertijo, puzle
-
-**Candado sellado**:
-Candado que una agencia ya no puede abrir porque ha gastado todos sus intentos.
-_Avoid_: bloqueado, perdido
 
 **Fragmento**:
 Texto de la historia que recibe una agencia al abrir un candado.
 _Avoid_: recompensa, premio
 
 **Pista**:
-Ayuda verdadera sobre un candado, que se compra con puntos o llega gratis a una hora fijada.
+Ayuda verdadera sobre el candado de una fase, que una agencia gana con los retos de esa fase.
 _Avoid_: ayuda, clave
 
-**Información**:
-Lo que El Objetivo envía a una sola agencia, gratis o a cambio de puntos. Puede ser una pista o un texto propio, verdadero o falso.
-_Avoid_: soborno, chivatazo
+**Pista de rescate**:
+Pista que El Objetivo da a las dos agencias a la vez. Hay dos por candado.
+_Avoid_: pista gratis, comodín
 
-**Sabotaje**:
-Pista falsa que una agencia paga para que le llegue a la otra.
-_Avoid_: trampa, ataque
+**Mensaje**:
+Texto, verdadero o falso, que El Objetivo envía a una sola agencia.
+_Avoid_: soborno, chivatazo, información
 
 ## La noche
 
@@ -82,27 +78,23 @@ _Avoid_: trampa, ataque
 Una celebración completa del juego, con su propio historial. La de la fiesta es la partida real; las demás son de prueba.
 _Avoid_: sesión, sala
 
-**Horario base**:
-Horario de referencia en el que está escrito todo el contenido. Se desplaza entero según la hora de comienzo que elija El Objetivo.
-_Avoid_: horario real, hora oficial
+**Fase**:
+Cada una de las tres partes iguales de la partida: foto, concurso y candado.
+_Avoid_: ronda, bloque, nivel
 
-**Tregua**:
-Pausa a mitad de la partida en la que no se pueden enviar misiones secretas ni de agencia.
-_Avoid_: descanso, intermedio
+**Paso**:
+Cada uno de los nueve momentos de la partida. Todos los móviles están siempre en el mismo, y solo El Objetivo avanza al siguiente.
+_Avoid_: turno, etapa
 
 **Expediente**:
-Secuencia final que todos ven a la vez al acabar el tiempo y que termina anunciando la agencia ganadora.
+Secuencia final que todos ven a la vez cuando El Objetivo la abre tras el último candado, y que termina anunciando la agencia ganadora.
 _Avoid_: resultados, pantalla final
 
 ## Pantallas
 
-**Buzón**:
-Donde cada agente recibe los mensajes de la historia, los avisos y la información.
-_Avoid_: chat, notificaciones
-
-**Central**:
-Donde todos ven la actividad reciente de las dos agencias y las fotos enviadas.
-_Avoid_: muro, historial
+**Actividad**:
+Donde cada agente ve los mensajes de la historia, los avisos, los puntos y las fotos, con una marca de quién más lo ve.
+_Avoid_: chat, notificaciones, muro, historial, buzón, central
 
 **Control**:
 Pantalla exclusiva de El Objetivo para dirigir la noche.

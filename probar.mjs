@@ -3,15 +3,33 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const { clave } = JSON.parse(readFileSync(new URL('secreto.json', import.meta.url)));
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.location = { hash: '#k=' + clave, search: '?partida=prueba-t&hora=01:20' };
+globalThis.location = { hash: '#k=' + clave, search: '?partida=prueba-t' };
 globalThis.fetch = async () => ({ ok: true, text: async () => readFileSync(new URL('app/contenido.enc', import.meta.url), 'utf8') });
 const D = await import('./app/js/data.js'); await D.loadData();
 const G = await import('./app/js/game.js');
 
-G.derive([]);   // fija el horario base
 let n = 0;
-const ev = (hora, agent, type, x = {}) => ({ id: 'e' + n++, ts: G.tsOf(hora) + n, agent, type, ...x });
-const pts = e => { const s = G.derive(e); return [s.points.orbita, s.points.nocturno]; };
+const ev = (agent, type, x = {}) => ({ id: 'e' + ++n, ts: 1000 * n, agent, type, ...x });
+const siguiente = (value, agent = 'andrea') => ev(agent, 'step', { ref: 'juego', value: String(value) });
+const avanza = (desde, hasta) => Array.from({ length: hasta - desde + 1 }, (_, i) => siguiente(desde + i));
+const puntos = e => { const s = G.derive(e); return [s.points.orbita, s.points.nocturno]; };
+
+assert.equal(G.derive([]).step, 0);
+assert.deepEqual([1, 2, 3, 4, 9].map(G.stepInfo).map(x => [x.phase, x.kind]),
+  [[1, 'photo'], [1, 'quiz'], [1, 'lock'], [2, 'photo'], [3, 'lock']]);
+assert.deepEqual([G.derive(avanza(1, 9)).step, G.derive(avanza(1, 9)).over], [9, false]);
+assert.deepEqual([G.derive(avanza(1, 10)).step, G.derive(avanza(1, 10)).over], [10, true]);
+assert.equal(G.derive([...avanza(1, 3), siguiente(4), siguiente(4)]).step, 4, 'dos toques o dos móviles no saltan un paso');
+assert.equal(G.derive([...avanza(1, 3), siguiente(5)]).step, 3, 'no se puede saltar');
+assert.equal(G.derive([siguiente(1, 'ana')]).step, 0, 'solo Andrea');
+const salto = ev('ana', 'step', { ref: 'salto', value: '6' });
+assert.equal(G.derive([salto]).step, 6);
+assert.equal(G.derive([salto], false).step, 0, 'la partida real no admite saltos');
+const pagina = ev('ana', 'step', { value: '1' });
+assert.equal(G.derive([...avanza(1, 9), pagina]).page, 0);
+assert.equal(G.derive([...avanza(1, 10), { ...pagina, ts: 1000 * ++n }]).page, 1);
+const mediodia = new Date(D.GAME.date + 'T12:00:00').getTime();
+assert.deepEqual([G.startAllowed(mediodia - 1, false), G.startAllowed(mediodia, false), G.startAllowed(0, true)], [false, true, true]);
 
 // Contenido coherente
 const ids = D.AGENTS.map(a => a.id);
@@ -20,8 +38,12 @@ for (const m of D.MISSIONS) if (m.agent) assert(ids.includes(m.agent));
 for (const list of [D.MISSIONS, D.LOCKS, D.CLUES, D.MESSAGES]) assert.equal(new Set(list.map(x => x.id)).size, list.length);
 assert.deepEqual(D.FINAL.files.map(f => f.agent).sort(), [...ids].sort());
 assert.equal(['Maku', 'Ortiz', 'Rafa', 'Cortijo', 'Huevo', 'España'].map(x => x[0]).join(''), 'MORCHE');
+assert.deepEqual(D.GAME.phases.map(f => f.photo), ['a1', 'r1', 'a2']);
+assert.deepEqual(D.MISSIONS.filter(m => m.type === 'sorpresa').map(m => m.id).sort(), ['r2', 'x1', 'x2', 'x3', 'x4', 'x5']);
+for (const l of D.LOCKS) assert.deepEqual(D.CLUES.filter(c => c.lock === l.id).map(c => c.won || 'r' + c.rescue), [1, 2, 'r2', 'r1']);
+assert.deepEqual([...new Set(D.MESSAGES.map(x => x.step))], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+for (const x of D.MESSAGES) assert(!/\d:\d\d|tregua|relámpago|compra|vende|sabotaje|intentos|buzón|central/i.test(x.text), x.id);
 
-// Candados
 const [l1, l2, l3] = D.LOCKS;
 for (const [l, ok, ko] of [
   [l1, ['Morche', 'el MORCHE', 'En el morche!'], ['camama', 'málaga']],
@@ -29,68 +51,128 @@ for (const [l, ok, ko] of [
   [l3, ['Paiba lleva tacones', 'paiba usa tacones en casa', 'PAIBA TACONES'], ['paiba lleva mocasines', 'lleva tacones']]
 ]) { ok.forEach(a => assert(G.lockMatches(l, a), a)); ko.forEach(a => assert(!G.lockMatches(l, a), a)); }
 
-// Misión con confirmación
-const m = ev('23:10', 'moruno', 'mission', { mission: 'p-moruno', target: 'ana' });
-assert.deepEqual(pts([m]), [0, 0]);
-assert.deepEqual(pts([m, ev('23:11', 'fran', 'confirm', { ref: m.id, value: 'si' })]), [0, 0], 'solo confirma el implicado');
-assert.deepEqual(pts([m, ev('23:11', 'ana', 'confirm', { ref: m.id, value: 'si' })]), [0, 20]);
-assert.deepEqual(pts([m, ev('23:11', 'andrea', 'confirm', { ref: m.id, value: 'si' })]), [0, 20]);
-assert.deepEqual(pts([m, ev('23:11', 'ana', 'confirm', { ref: m.id, value: 'no' })]), [0, 0]);
-assert.equal(G.derive([ev('23:10', 'moruno', 'mission', { mission: 'p-moruno', target: 'inma' })]).pending.length, 0, 'no vale un compañero');
+const partida = (...pasos) => pasos.flat().map(f => typeof f === 'function' ? f() : f);
+const a = (...x) => () => ev(...x);
+const paso = value => () => siguiente(value);
+const foto = (agent, mission) => a(agent, 'mission', { mission, photo: 'data:image/jpeg;base64,x' });
+const abre = (agent, lock, answer) => a(agent, 'lock', { lock, answer });
+const pistas = (e, lock = 'l1') => { const s = G.derive(e); return ['orbita', 'nocturno'].map(k => G.cluesOf(k, lock, s).map(c => c.id)); };
+const actividad = (agent, e) => G.activityFor(G.agentById(agent), G.derive(e)).filter(i => i.scope !== 'todos');
 
-const entra = (agent, movil) => ev('22:50', agent, 'roster', { ref: 'entrada', value: movil });
+const fotos = partida(paso(1), foto('rafa', 'a1'), foto('fran', 'a1'), foto('ana', 'a1'));
+assert.deepEqual(puntos(fotos), [20, 40]);
+assert.deepEqual(pistas(fotos), [[], []], 'las pistas esperan al candado');
+assert.deepEqual(pistas(partida(fotos, paso(2), paso(3))), [['c1a'], ['c1a']]);
+assert.deepEqual(pistas(partida(paso(1), foto('rafa', 'a1'), paso(2), paso(3))), [[], ['c1a']]);
+assert.deepEqual(puntos(partida(paso(1), paso(2), foto('rafa', 'a1'))), [0, 0], 'foto tardía');
+assert.deepEqual(puntos(partida(foto('rafa', 'a1'))), [0, 0], 'antes de empezar');
+assert.deepEqual(puntos(partida(paso(1), foto('rafa', 'r1'), foto('rafa', 'x1'))), [0, 0], 'foto de otro paso');
+const quitada = partida(fotos, a('andrea', 'bonus', { target: 'nocturno', value: '-40' }), paso(2), paso(3));
+assert.deepEqual([puntos(quitada), pistas(quitada)], [[20, 0], [['c1a'], ['c1a']]], 'quitar puntos no quita la pista');
+
+const ORBITA = ['alejandro', 'ana', 'bayantol', 'fran', 'jose'], NOCTURNO = ['isa', 'moruno', 'inma', 'rafa'];
+const contesta = (agentes, cuantas, q = 0) => agentes.flatMap(x => D.QUIZZES[q].questions.slice(0, cuantas).map(p => a(x, 'quiz', { ref: D.QUIZZES[q].id + '-' + p.id, value: p.answer[0] })));
+const concurso = (...r) => partida(paso(1), paso(2), ...r, paso(3));
+assert.deepEqual(puntos(concurso(contesta(ORBITA, 5))), [40, 0]);
+assert.deepEqual(pistas(concurso(contesta(ORBITA, 5))), [['c1a'], []]);
+assert.deepEqual(puntos(concurso(contesta(ORBITA, 2), contesta(NOCTURNO, 3))), [16, 24]);
+assert.deepEqual(pistas(concurso(contesta(ORBITA, 2), contesta(NOCTURNO, 3))), [[], ['c1a']]);
+assert.deepEqual([puntos(concurso(contesta(ORBITA, 1), contesta(NOCTURNO, 1))), pistas(concurso(contesta(ORBITA, 1), contesta(NOCTURNO, 1)))], [[8, 8], [['c1a'], ['c1a']]], 'empate con distinto número de agentes');
+assert.deepEqual([puntos(concurso()), pistas(concurso())], [[0, 0], [[], []]], 'sin aciertos no hay pista');
+assert.deepEqual(puntos(partida(paso(1), paso(2), contesta(ORBITA, 5))), [0, 0], 'puntúa al cerrar');
+assert.deepEqual(puntos(partida(paso(1), contesta(ORBITA, 5), paso(2), paso(3), contesta(NOCTURNO, 5), paso(4))), [0, 0], 'respuestas fuera de su paso');
+const cambia = concurso(contesta(['ana'], 1), a('ana', 'quiz', { ref: 'q1-a', value: 'rafa' }));
+assert.deepEqual(puntos(cambia), [0, 0], 'vale la última respuesta');
+const ambos = partida(paso(1), foto('ana', 'a1'), paso(2), contesta(ORBITA, 5), paso(3));
+assert.deepEqual(pistas(ambos), [['c1a', 'c1b'], []], 'de menos a más reveladora');
+assert.deepEqual(pistas(partida(ambos, paso(4)), 'l2'), [[], []], 'las pistas son del candado de su fase');
+
+const candado = partida(paso(1), paso(2), paso(3));
+assert.deepEqual(puntos(partida(candado, abre('ana', 'l1', 'x'), abre('inma', 'l1', 'morche'), abre('fran', 'l1', 'morche'))), [40, 100]);
+assert.deepEqual(puntos(partida(candado, Array(5).fill(abre('ana', 'l1', 'x')), abre('ana', 'l1', 'morche'))), [50, 0]);
+assert.deepEqual(puntos(partida(candado, abre('ana', 'l1', 'morche'), abre('ana', 'l1', 'morche'), abre('fran', 'l1', 'x'))), [100, 0], 'abierto ya no cambia');
+assert.deepEqual(puntos(partida(paso(1), abre('ana', 'l1', 'morche'))), [0, 0], 'todavía no está activo');
+assert.deepEqual(puntos(partida(candado, paso(4), paso(5), abre('ana', 'l1', 'morche'))), [100, 0], 'sigue abierto a intentos');
+assert.deepEqual(puntos(partida(avanza(1, 10), abre('ana', 'l1', 'morche'), a('andrea', 'bonus', { target: 'orbita', value: '20' }))), [0, 0], 'al terminar no se puntúa');
+
+const rescate = (clue, agent = 'andrea') => a(agent, 'info', { clue });
+assert.deepEqual(pistas(partida(candado, rescate('c1f'))), [['c1f'], ['c1f']]);
+assert.deepEqual(pistas(partida(candado, rescate('c1f'), rescate('c1f'), rescate('c1c'))), [['c1f', 'c1c'], ['c1f', 'c1c']]);
+assert.deepEqual(pistas(partida(candado, rescate('c1c'))), [[], []], 'primero la menos reveladora');
+assert.deepEqual(pistas(partida(candado, rescate('c1f', 'ana'), rescate('c1a'))), [[], []]);
+assert.deepEqual(pistas(partida(paso(1), rescate('c1f'), paso(2), paso(3))), [[], []], 'solo con el candado activo');
+assert.equal(G.nextRescue('l1', G.derive(partida(candado, rescate('c1f')))).id, 'c1c');
+assert.equal(G.nextRescue('l1', G.derive(partida(candado, rescate('c1f'), rescate('c1c')))), undefined);
+assert.deepEqual(puntos(partida(candado, rescate('c1f'))), [0, 0]);
+
+const lanza = (ref, agent = 'andrea') => a(agent, 'flash', { ref });
+assert.deepEqual(puntos(partida(candado, lanza('x1'), foto('ana', 'x1'), foto('rafa', 'x1'), foto('fran', 'x1'))), [40, 20]);
+assert.deepEqual(pistas(partida(candado, lanza('x1'), foto('ana', 'x1'))), [[], []]);
+assert.deepEqual(puntos(partida(candado, lanza('x1'), paso(4), foto('ana', 'x1'))), [0, 0], 'se cierra con el paso');
+assert.deepEqual(puntos(partida(paso(1), lanza('x1'), foto('ana', 'x1'))), [0, 0]);
+assert.deepEqual(puntos(partida(candado, lanza('x1', 'ana'), foto('ana', 'x1'))), [0, 0], 'solo la lanza Andrea');
+assert.deepEqual(puntos(partida(candado, lanza('x1'), paso(4), paso(5), paso(6), lanza('x1'), foto('ana', 'x1'))), [0, 0], 'una vez cada una');
+assert.deepEqual(puntos(partida(avanza(1, 9), abre('ana', 'l3', 'paiba tacones'), lanza('x5'), foto('ana', 'x5'))), [100, 0], 'x5 espera a las dos agencias');
+assert.deepEqual(puntos(partida(avanza(1, 9), abre('ana', 'l3', 'paiba tacones'), abre('rafa', 'l3', 'paiba tacones'), lanza('x5'), foto('ana', 'x5'))), [140, 50]);
+
+const secreta = (target = 'ana') => ev('moruno', 'mission', { mission: 'p-moruno', target });
+const responde = (agent, m, value) => ev(agent, 'confirm', { ref: m.id, value });
+const empieza = siguiente(1);
+const m1 = secreta();
+assert.deepEqual(puntos([empieza, m1]), [0, 0]);
+assert.deepEqual(puntos([empieza, m1, responde('fran', m1, 'si')]), [0, 0], 'solo confirma el implicado');
+assert.deepEqual(puntos([empieza, m1, responde('ana', m1, 'si')]), [0, 20]);
+assert.deepEqual(puntos([empieza, m1, responde('andrea', m1, 'si')]), [0, 20], 'sin respuesta decide Andrea');
+const niega = [empieza, m1, responde('ana', m1, 'no')];
+assert.deepEqual([puntos(niega), G.derive(niega).pending.map(p => p.denied)], [[0, 0], [true]]);
+assert.deepEqual(puntos([...niega, responde('ana', m1, 'si')]), [0, 0], 'el no de un rival pasa a Andrea');
+assert.deepEqual(puntos([...niega, responde('andrea', m1, 'si')]), [0, 20]);
+assert.deepEqual(puntos([...niega, secreta('fran')]), [0, 0]);
+assert.equal(G.derive([...niega, secreta('fran')]).pending.length, 1, 'no se reenvía mientras decide Andrea');
+const rechazada = [...niega, responde('andrea', m1, 'no')];
+assert.deepEqual([puntos(rechazada), G.derive(rechazada).pending.length], [[0, 0], 0]);
+const m2 = secreta('fran'), repetida = [...rechazada, m2, responde('fran', m2, 'si')];
+assert.deepEqual(puntos(repetida), [0, 20], 'se puede volver a intentar');
+const m3 = secreta('jose');
+assert.deepEqual(puntos([...repetida, m3, responde('jose', m3, 'si'), responde('andrea', m2, 'si')]), [0, 20], 'nunca puntúa dos veces');
+assert.equal(G.derive([empieza, secreta('inma')]).pending.length, 0, 'no vale un compañero');
+assert.equal(G.derive([secreta()]).pending.length, 0, 'antes de empezar no cuenta');
+const tarde = secreta();
+assert.deepEqual(puntos([...avanza(1, 10), { ...tarde, ts: 1000 * ++n }]), [0, 0]);
+const pendiente = [siguiente(1), secreta()];
+assert.deepEqual(puntos([...pendiente, ...avanza(2, 10), responde('andrea', pendiente[1], 'si')]), [0, 20], 'Andrea puede resolverla con el expediente abierto');
+
+const aviso = (agent, target) => a(agent, 'info', { target, answer: 'texto' });
+assert.equal(actividad('ana', partida(paso(1), aviso('andrea', 'orbita'))).filter(i => i.text === 'texto' && i.scope === 'agencia').length, 1);
+assert.equal(actividad('rafa', partida(paso(1), aviso('andrea', 'orbita'), aviso('ana', 'nocturno'))).filter(i => i.text === 'texto').length, 0);
+assert.deepEqual(puntos(partida(paso(1), a('ana', 'bonus', { target: 'orbita', value: '20' }))), [0, 0]);
+assert.deepEqual(puntos(partida(paso(1), a('andrea', 'bonus', { target: 'orbita', value: '20' }))), [20, 0]);
+assert.deepEqual(puntos(partida(candado, a('ana', 'buy', { clue: 'c1a' }), a('ana', 'sabotage', { lock: 'l1' }))), [0, 0], 'acciones retiradas');
+
+assert.deepEqual(actividad('ana', [empieza, m1]).map(i => i.scope), ['agente']);
+assert.deepEqual(actividad('fran', [empieza, m1]), []);
+assert.equal(actividad('fran', partida(paso(1), foto('ana', 'a1'))).filter(i => i.scope === 'agencia').length, 1, 'aviso de pista ganada');
+assert.equal(actividad('rafa', partida(paso(1), foto('ana', 'a1'))).length, 0);
+assert.equal(actividad('moruno', rechazada).length, 2, 'el agente sabe que lo negaron y qué decidió Andrea');
+
+const sinIsa = () => ev('andrea', 'roster', { value: 'no' });
+assert.deepEqual(puntos(partida(sinIsa, concurso(contesta(['alejandro', 'ana', 'bayantol', 'fran'], 5)))), [40, 0]);
+const s = G.derive([sinIsa()]);
+assert.deepEqual([s.team('orbita').length, s.team('nocturno').length, s.agencyOf('jose')], [4, 4, 'nocturno']);
+assert(!G.secretMissionsOf(G.agentById('inma'), s).some(x => x.id === 'p-extra'));
+for (const st of [s, G.derive([])]) {
+  const max = k => st.team(k).reduce((t, x) => t + G.secretMissionsOf(x, st).length, 0);
+  assert.equal(max('orbita'), max('nocturno'));
+}
+const entra = (agent, movil) => ev(agent, 'roster', { ref: 'entrada', value: movil });
 const dentro = G.derive([entra('ana', 'm1'), entra('ana', 'm1'), entra('fran', 'm2'), entra('fran', 'm3')]).entradas;
 assert.deepEqual([dentro.ana.size, dentro.fran.size, dentro.rafa], [1, 2, undefined]);
 assert.equal(G.derive([entra('ana', 'no')]).isa, true, 'entrar no cambia quién juega');
 assert.equal(G.objetivoByCode('obj3').id, 'andrea');
-assert(D.AGENTS.every(a => a.role === 'objetivo' || !a.code), 'solo Andrea tiene código');
+assert(D.AGENTS.every(x => x.role === 'objetivo' || !x.code), 'solo Andrea tiene código');
 
-// Candados: fallos, orden y límite
-const lock = (h, a, t) => ev(h, a, 'lock', { lock: 'l1', answer: t });
-assert.deepEqual(pts([lock('23:30', 'ana', 'x'), lock('23:31', 'inma', 'morche'), lock('23:32', 'fran', 'morche')]), [40, 100]);
-assert.deepEqual(pts([1, 2, 3].map(() => lock('23:30', 'ana', 'x')).concat(lock('23:40', 'ana', 'morche'))), [-30, 0]);
-
-// Concurso proporcional: todo ÓRBITA acierta, NOCTURNO nada; con y sin Isa
-const quiz = team => team.flatMap(a => D.QUIZZES[0].questions.map(x => ev('23:30', a, 'quiz', { ref: 'q1-' + x.id, value: x.answer[0] })));
-assert.deepEqual(pts(quiz(['alejandro', 'ana', 'bayantol', 'fran', 'jose'])), [40, 0]);
-const sinIsa = ev('22:55', 'andrea', 'roster', { value: 'no' });
-assert.deepEqual(pts([sinIsa, ...quiz(['alejandro', 'ana', 'bayantol', 'fran'])]), [40, 0]);
-const s = G.derive([sinIsa]);
-assert.deepEqual([s.team('orbita').length, s.team('nocturno').length, s.agencyOf('jose')], [4, 4, 'nocturno']);
-assert(!G.missionsFor(G.agentById('inma'), s).some(x => x.id === 'p-extra'));
-// Los dos equipos pueden sumar lo mismo en misiones personales
-for (const st of [s, G.derive([])]) {
-  const max = k => st.team(k).reduce((t, a) => t + G.missionsFor(a, st).filter(x => x.type === 'personal').length, 0);
-  assert.equal(max('orbita'), max('nocturno'));
-}
-
-// Sabotaje, venta, puntos y poderes solo de Andrea
-const b = ev('23:10', 'andrea', 'bonus', { target: 'orbita', value: '50' });
-const sab = ev('23:20', 'ana', 'sabotage', { lock: 'l1' });
-const r = G.derive([b, sab, ev('23:21', 'ana', 'sabotage', { lock: 'l1' })]);
-assert.equal(r.points.orbita, 10); assert.equal(r.intel.nocturno.length, 1); assert.equal(r.intel.orbita.length, 0);
-assert.equal(G.derive([sab]).intel.nocturno.length, 0, 'sin puntos no hay sabotaje');
-assert.deepEqual(pts([ev('23:10', 'ana', 'bonus', { target: 'orbita', value: '50' })]), [0, 0]);
-assert.equal(G.derive([b, ev('23:30', 'andrea', 'info', { target: 'orbita', value: '20', clue: 'c1a' })]).points.orbita, 30);
-
-// Relámpago: solo gana la primera
-const foto = { photo: 'data:image/jpeg;base64,x' };
-assert.deepEqual(pts([ev('23:56', 'rafa', 'mission', { mission: 'r1', ...foto }), ev('23:57', 'fran', 'mission', { mission: 'r1', ...foto })]), [0, 40]);
-assert(!G.flashAllowed(D.MISSIONS.find(x => x.id === 'x5'), G.derive([])));
-// Al terminar no se puntúa
-assert.deepEqual(pts([{ ...b, ts: G.tsOf('01:31') }]), [0, 0]);
-// Horario: todo dentro de la partida y pistas gratis después de abrirse su candado
-for (const x of [...D.MISSIONS.filter(m => m.at), ...D.LOCKS, ...D.QUIZZES, ...D.MESSAGES, ...D.CLUES.filter(c => c.free).map(c => ({ at: c.free }))])
-  for (const h of [x.at, x.until]) if (h) assert(G.mins(h) >= G.mins(D.GAME.start) && G.mins(h) <= G.mins(D.GAME.end), h);
-for (const c of D.CLUES) if (c.free) assert(G.mins(c.free) > G.mins(D.LOCKS.find(l => l.id === c.lock).at) || c.lock === 'l2');
-// Comienzo elegido por Andrea: todo se desplaza lo mismo
-const ini = (agent, value) => ({ id: 'i' + n++, ts: Date.now() - 1000 + n, agent, type: 'flash', ref: 'inicio', value });
-G.derive([]); assert.equal(G.show('23:00'), '23:00');
-G.derive([ini('andrea', '1440')]);
-assert.deepEqual(['23:00', '23:20', '00:30', '01:30'].map(G.show), ['00:00', '00:20', '01:30', '02:30']);
-assert.equal(G.showText('hasta las {00:08}.'), 'hasta las 01:08.');
-assert(G.isOpen('00:15') && !G.isOpen('00:25'), 'a la 01:20 simulada van 80 minutos de juego');
-G.derive([ini('andrea', '1440'), ini('andrea', '1470')]); assert.equal(G.show('23:00'), '00:30', 'vale la última');
-G.derive([ini('ana', '1440')]); assert.equal(G.show('23:00'), '23:00', 'solo Andrea');
-for (const x of D.MESSAGES) assert(!/\d:\d\d/.test(x.text.replace(/\{\d\d:\d\d\}/g, '')), 'hora fija en un texto: ' + x.id);
+const falta = e => G.missing(G.derive(e));
+assert.deepEqual(falta(partida(paso(1), foto('ana', 'a1'))), ['NOCTURNO']);
+assert.deepEqual(falta(partida(paso(1), paso(2), contesta(ORBITA, 5), contesta(['isa', 'moruno', 'inma'], 5), contesta(['rafa'], 4))), ['Rafa']);
+assert.deepEqual(falta(partida(candado, abre('rafa', 'l1', 'morche'))), ['ÓRBITA']);
 console.log('Todo correcto');
