@@ -75,8 +75,12 @@ _Avoid_: soborno, chivatazo, información
 ## La noche
 
 **Partida**:
-Una celebración completa del juego, con su propio historial. La de la fiesta es la partida real; las demás son de prueba.
+Una celebración completa del juego, con su propio historial. La de la fiesta es la partida real; las demás son ensayos.
 _Avoid_: sesión, sala
+
+**Ensayo**:
+Partida que no cuenta y que sirve para comprobar el juego antes de la partida real, con su mismo contenido.
+_Avoid_: partida de prueba, test, simulacro, demo
 
 **Fase**:
 Cada una de las tres partes iguales de la partida: foto, concurso y candado.
