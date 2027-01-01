@@ -4,7 +4,7 @@ import { createStore } from './store.js';
 import { REHEARSAL, selectGame, gameLink } from './partida.js';
 import { mountStrip } from './ensayo.js';
 import {
-  derive, esc, objetivoByCode, agentById, rivalOf, winner, wallTime, startAllowed,
+  derive, esc, objetivoByCode, agentById, rivalOf, winner, wallTime, startQuestion,
   stepInfo, FINAL_STEP, lockActive, missionOpen, surpriseReady, canLaunch, secretMissionsOf, nextRescue, cluesOf, missing, activityFor
 } from './game.js';
 
@@ -377,12 +377,12 @@ function viewActivity() {
 // ── Control de Andrea ─────────────────────────────────
 const agencyOptions = () => Object.entries(AGENCIES).map(([k, a]) => `<option value="${k}">${esc(a.name)} (${state.points[k]})</option>`).join('');
 function stepCard() {
-  const waiting = missing(state), early = !state.step && !startAllowed(Date.now(), rehearsing);
+  const waiting = missing(state);
   return `<h2>Paso actual</h2><div class="card"><div class="t">${stepName(state.step)}</div>
     <div class="x">${state.step ? `${timerText()}. El tiempo es orientativo: nada se cierra hasta que pulses «Siguiente».` : 'Nadie verá ningún reto hasta que pulses «Siguiente».'}</div>
     ${state.step ? `<div class="tries">${waiting.length ? 'Faltan: ' + esc(waiting.join(', ')) : 'No falta nadie.'}</div>` : ''}
-    <button class="btn solid block" data-next="${state.step + 1}" ${early ? 'disabled' : ''}>Siguiente</button>
-    <div class="tries">${early ? 'Se activa el día de la fiesta.' : `Después: ${stepName(state.step + 1)}`}</div></div>`;
+    <button class="btn solid block" data-next="${state.step + 1}">Siguiente</button>
+    <div class="tries">Después: ${stepName(state.step + 1)}</div></div>`;
 }
 function accessCard() {
   const inside = state.players.filter(a => state.entradas[a.id]).length;
@@ -514,7 +514,7 @@ $('#view').addEventListener('click', async e => {
   if (d.guess) await send({ type: 'guess', ref: d.guess, value: d.v });
   if (d.step) { if (await send({ type: 'step', value: d.step })) window.scrollTo(0, 0); }
   if (d.go) { tab = d.go; render(); window.scrollTo(0, 0); }
-  if (d.next && confirm(`¿Pasar todos los móviles a «${stepName(Number(d.next))}»? ${state.step ? 'El paso actual se cierra y no se puede volver atrás.' : 'El juego empieza para todos.'}`)) {
+  if (d.next && confirm(state.step ? `¿Pasar todos los móviles a «${stepName(Number(d.next))}»? El paso actual se cierra y no se puede volver atrás.` : startQuestion(state, rehearsing))) {
     if (await send({ type: 'step', ref: 'juego', value: d.next })) window.scrollTo(0, 0);
   }
   if (d.rescue && confirm('¿Dar esta pista a las dos agencias?')) await send({ type: 'info', clue: d.rescue });

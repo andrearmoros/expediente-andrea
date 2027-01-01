@@ -11,7 +11,6 @@ export function stepInfo(step) {
 }
 const lockStep = lockId => (GAME.phases.findIndex(p => p.lock === lockId) + 1) * KINDS.length;
 export const lockActive = (lockId, s) => s.step >= lockStep(lockId);
-export const startAllowed = (now = Date.now(), test = false) => test || now >= new Date(GAME.date + 'T12:00:00').getTime();
 export const wallTime = ts => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // ── Utilidades ────────────────────────────────────────
@@ -223,6 +222,12 @@ export function missing(s) {
   }
   const ready = k => info.kind === 'lock' ? s.locks[info.ref][k].opened : (s.done[info.ref] || []).some(d => d.agency === k);
   return Object.keys(AGENCIES).filter(k => !ready(k)).map(k => AGENCIES[k].name);
+}
+
+export function startQuestion(s, rehearsal) {
+  if (rehearsal) return 'Esto es un ensayo: no cuenta. ¿Empezar para todos los móviles?';
+  const absent = s.players.filter(a => !s.entradas[a.id]).map(a => a.name);
+  return `Vas a empezar la partida real y no se puede deshacer. ${absent.length ? `No han entrado todavía: ${absent.join(', ')}.` : 'Han entrado todos.'} ¿Empezar para todos?`;
 }
 
 export function activityFor(agent, s) {

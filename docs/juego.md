@@ -41,7 +41,7 @@ Cada uno puede entrar cuando quiera. Antes de empezar, los móviles solo muestra
 | 2 | Segunda foto de agencia | Segundo concurso | Candado II |
 | 3 | Tercera foto de agencia | Tercer concurso | Candado III |
 
-No hay horario. **Andrea pulsa «Siguiente» y todos los móviles cambian de paso a la vez**, después de confirmarlo. El tiempo que aparece es orientativo y nunca cierra nada. No se puede volver a un paso anterior. El botón no se activa hasta el mediodía del día de la fiesta, para que nadie empiece la partida real por error.
+No hay horario. **Andrea pulsa «Siguiente» y todos los móviles cambian de paso a la vez**, después de confirmarlo. El tiempo que aparece es orientativo y nunca cierra nada. No se puede volver a un paso anterior. La partida se puede empezar cualquier día y a cualquier hora. Para que nadie empiece la partida real por error, la primera confirmación avisa de que es la partida real, de que no se puede deshacer y de quién no ha entrado todavía. En un ensayo, avisa de que es un ensayo.
 
 Control enseña quién falta en cada paso: qué agencia no ha mandado la foto, qué agentes no han contestado todo el concurso o qué agencia no ha abierto el candado.
 

@@ -39,7 +39,7 @@ En el ordenador:
 
 La franja «ENSAYO» está en todas las pantallas. «Empezar de nuevo» devuelve todos los móviles conectados a la espera, y cada uno conserva su persona.
 
-La partida real no tiene franja ni herramientas de ensayo. Solo avanza con «Siguiente», y no antes del mediodía de la fiesta.
+La partida real no tiene franja ni herramientas de ensayo. Solo avanza con «Siguiente».
 
 ### Cómo se guarda un ensayo
 - Los eventos no se pueden borrar, así que cada reinicio crea un historial nuevo: `partidas/ensayo-<id>/eventos`. Antes del primer reinicio se usa `ensayo-inicial`.
