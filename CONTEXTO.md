@@ -34,7 +34,7 @@ El repositorio tiene todo el código fuente y es público, por decisión de Andr
 2. Abrir la dirección del panel que está en `enlaces.txt`.
 3. Elegir el paso y entrar como cualquier agente. Para volver a un paso anterior, el panel crea otra partida. En modo «En este navegador» no se usa Firebase.
 
-`?paso` y `?local` solo funcionan en partidas que empiezan por `prueba`. En ellas, Control también permite saltar a un paso posterior. La partida real solo avanza con «Siguiente», y no antes del mediodía de la fiesta.
+`?paso` y `?local` solo funcionan en partidas que empiezan por `prueba`. En ellas, Control también permite saltar a un paso posterior. La partida real solo avanza con «Siguiente».
 
 ## Firebase
 - Proyecto `expediente-andrea` (plan gratuito), Firestore en Madrid y acceso anónimo.

@@ -3,7 +3,6 @@
 
 const GAME = {
   title: 'OPERACIÓN EXPEDIENTE ANDREA',
-  date: '2027-01-03',
   phases: [
     { photo: 'a1', quiz: 'q1', lock: 'l1' },
     { photo: 'r1', quiz: 'q2', lock: 'l2' },
