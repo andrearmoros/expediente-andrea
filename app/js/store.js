@@ -1,6 +1,4 @@
 // Almacén de eventos del juego. Los eventos solo se añaden; nunca se editan ni se borran (las reglas lo impiden).
-// Interfaz: add(evento) añade al historial abierto y restart() empieza otro ensayo.
-// Avisa con onRun(historial) al abrir un historial y con onEvents(eventos) cada vez que cambia.
 import { GAME } from './data.js';
 import { REHEARSAL, currentRun, restartRecord } from './partida.js';
 
@@ -9,7 +7,7 @@ const limpiar = ev => Object.fromEntries(CAMPOS.filter(k => ev[k] !== undefined 
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 export async function createStore(game, { onRun, onEvents, onError }) {
-  const [{ collection, addDoc, onSnapshot, serverTimestamp }, { db, ready }] = await Promise.all([
+  const [{ collection, doc, addDoc, onSnapshot, runTransaction, serverTimestamp }, { db, ready }] = await Promise.all([
     import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js'),
     import('./firebase.js')
   ]);
@@ -26,8 +24,9 @@ export async function createStore(game, { onRun, onEvents, onError }) {
     onRun(run);
     stopRun = onSnapshot(historyOf(run), snap => onEvents(toEvents(snap)), fail);
   }
-  async function append(name, ev) {
-    try { await addDoc(historyOf(name), { ...limpiar(ev), uid: user.uid, at: serverTimestamp() }); }
+  const stamped = ev => ({ ...limpiar(ev), uid: user.uid, at: serverTimestamp() });
+  async function sending(write) {
+    try { await write; }
     catch (err) {
       console.error(err);
       throw new Error('No se pudo enviar. Revisa la conexión e inténtalo otra vez.');
@@ -36,13 +35,18 @@ export async function createStore(game, { onRun, onEvents, onError }) {
 
   if (game === REHEARSAL) {
     onSnapshot(historyOf(REHEARSAL), { includeMetadataChanges: true }, snap => {
-      if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) open(currentRun(toEvents(snap)));
+      if (!snap.metadata.fromCache) open(currentRun(toEvents(snap)));
+      else if (!run) fail(new Error('offline'));
     }, fail);
   } else open(GAME.partida);
 
   return {
-    add: ev => append(run, ev),
-    restart: async () => append(REHEARSAL, restartRecord(game, randomId()))
+    add: ev => sending(addDoc(historyOf(run), stamped(ev))),
+    async restart() {
+      const record = stamped(restartRecord(game, randomId()));
+      const target = doc(historyOf(REHEARSAL));
+      await sending(runTransaction(db, async tx => { tx.set(target, record); }));
+    }
   };
 }
 

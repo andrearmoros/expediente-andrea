@@ -1,4 +1,3 @@
-// Qué partida abre el enlace: la real (sin ?partida) o el ensayo (?partida=ensayo). Cualquier otra se rechaza.
 export const REAL = 'real';
 export const REHEARSAL = 'ensayo';
 
