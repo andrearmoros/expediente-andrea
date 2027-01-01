@@ -52,7 +52,7 @@ export function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 export const agentById = id => AGENTS.find(a => a.id === id);
-export const agentByCode = code => AGENTS.find(a => a.code === code.trim().toUpperCase());
+export const objetivoByCode = code => AGENTS.find(a => a.role === 'objetivo' && a.code === code.trim().toUpperCase());
 export const rivalOf = agency => Object.keys(AGENCIES).find(k => k !== agency);
 const byId = (list, id) => list.find(x => x.id === id);
 const perAgency = fn => Object.fromEntries(Object.keys(AGENCIES).map(k => [k, fn()]));
@@ -65,6 +65,7 @@ export function derive(events) {
   readStart(events);
   const s = {
     isa: true,
+    entradas: {},
     points: perAgency(() => 0),
     done: {},          // missionId -> [{agency, agent, ts, photo}]
     pending: [],       // pruebas que esperan la confirmación de un rival
@@ -82,6 +83,7 @@ export function derive(events) {
   };
   // La lista de quién juega se aplica a toda la partida, sea cual sea el momento en que se marque.
   for (const ev of events) if (ev.type === 'roster' && ev.agent === 'andrea') s.isa = ev.value !== 'no';
+  for (const ev of events) if (ev.type === 'roster' && ev.ref === 'entrada' && ev.value) (s.entradas[ev.agent] ||= new Set()).add(ev.value);
   s.agencyOf = id => { const a = agentById(id); return !a ? null : !s.isa && a.agencyNoIsa || a.agency; };
   s.players = AGENTS.filter(a => a.agency && (s.isa || a.id !== 'isa'));
   s.team = agency => s.players.filter(a => s.agencyOf(a.id) === agency);

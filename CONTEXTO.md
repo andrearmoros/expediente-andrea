@@ -23,11 +23,11 @@ El repositorio tiene todo el código fuente y es público, por decisión de Andr
 | `.github/workflows/desplegar.yml` | Cifra, prueba y publica la web con cada push a `main`. |
 | `firestore.rules` | Reglas de Firebase. Se publican a mano en la consola. |
 | `app/js/data.js` | Descifra el contenido con la clave del enlace (`#k=`). |
-| `app/js/partida.js` | Partida activa y modo de prueba. |
+| `app/js/partida.js` | Partida activa, modo de prueba y enlace de los jugadores. |
 | `app/js/game.js` | Reloj y reglas: `derive(events)` calcula todo el estado. |
 | `app/js/store.js` | Eventos en Firestore, o en el navegador en modo local. |
 | `app/js/player.js` | Pantallas de los agentes, control de Andrea y final. |
-| `app/panel.html` | Panel de pruebas. Enseña todos los códigos: está en el repositorio, pero el despliegue lo quita de la web. |
+| `app/panel.html` | Panel de pruebas. Entra como cualquier agente: está en el repositorio, pero el despliegue lo quita de la web. |
 
 ## Cómo probar
 1. `node app/dev-server.mjs`
@@ -46,8 +46,14 @@ El repositorio tiene todo el código fuente y es público, por decisión de Andr
 
 ## Siguientes pasos
 1. Ensayo con 2 o 3 móviles con los enlaces de ensayo de `enlaces.txt`, con una foto hecha con la cámara.
-2. Repartir los enlaces de la fiesta, uno a cada persona.
-3. Marcar en Control si viene Isa, antes de empezar.
+2. Andrea abre su enlace y pulsa «Compartir enlace de jugadores» en Control para mandarlo al grupo.
+3. Comprobar en Control que han entrado todos antes de empezar. Isa viene: no hay que cambiar nada.
+
+## Enlaces
+- Hay dos: el de los jugadores, igual para todos, y el de Andrea, que lleva su código (`?c=`) y enseña las soluciones.
+- Cada invitado elige su nombre y su móvil lo recuerda, por separado en cada partida.
+- La entrada se guarda como un evento `roster` con ref `entrada`, para no cambiar las reglas de Firebase. No se puede borrar: no entréis como un invitado en la partida real para probar.
+- `&agente=ana` entra directamente como ese agente, solo en partidas de prueba. Lo usa el panel.
 
 ## Hora de comienzo
 - En la partida real no pasa nada hasta que Andrea pone la hora o pulsa «Empezar ahora» en Control.

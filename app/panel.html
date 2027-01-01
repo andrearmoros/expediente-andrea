@@ -15,7 +15,7 @@
 <body>
   <main>
     <h2>Panel de pruebas</h2>
-    <p class="empty">Solo para este ordenador: enseña los códigos de todos. No se publica.</p>
+    <p class="empty">Solo para este ordenador: entra como cualquier agente. No se publica.</p>
     <div class="card">
       <label>Hora simulada <select id="hora"></select></label>
       <label>Datos <select id="modo"><option value="1">En este navegador (sin Firebase)</option><option value="">Firebase</option></select></label>
@@ -34,8 +34,8 @@
       const draw = () => {
         const q = `partida=${encodeURIComponent($('partida').value)}&hora=${$('hora').value}&local=${$('modo').value}`;
         $('agents').innerHTML = AGENTS.map(a => `<tr><td>${a.name}</td><td>${a.codename}</td>
-          <td>${a.agency ? AGENCIES[a.agency].name : 'OBJETIVO'}</td><td>${a.code}</td>
-          <td><a href="index.html?c=${a.code}&${q}" target="_blank">Entrar</a></td></tr>`).join('');
+          <td>${a.agency ? AGENCIES[a.agency].name : 'OBJETIVO'}</td>
+          <td><a href="index.html?${a.role === 'objetivo' ? 'c=' + a.code : 'agente=' + a.id}&${q}" target="_blank">Entrar</a></td></tr>`).join('');
       };
       ['hora', 'modo', 'partida'].forEach(i => $(i).addEventListener('input', draw));
       draw();

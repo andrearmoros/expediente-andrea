@@ -24,15 +24,15 @@ const AGENCIES = {
 
 // agencyNoIsa = agencia si Isa no viene
 const AGENTS = [
-  { id: 'alejandro', name: 'Alejandro', codename: 'HALCÓN',   agency: 'orbita',   code: 'H4LC' },
-  { id: 'ana',       name: 'Ana',       codename: 'VÍBORA',   agency: 'orbita',   code: 'V1BR' },
-  { id: 'bayantol',  name: 'Bayantol',  codename: 'TITÁN',    agency: 'orbita',   code: 'T1TN' },
-  { id: 'fran',      name: 'Fran',      codename: 'CENTELLA', agency: 'orbita',   code: 'C3NT' },
-  { id: 'jose',      name: 'José',      codename: 'BÚHO',     agency: 'orbita', agencyNoIsa: 'nocturno', code: 'B0HO' },
-  { id: 'isa',       name: 'Isa',       codename: 'PANTERA',  agency: 'nocturno', code: 'P4NT' },
-  { id: 'moruno',    name: 'Moruno',    codename: 'LOBO',     agency: 'nocturno', code: 'L0B0' },
-  { id: 'inma',      name: 'Inma',      codename: 'MEDUSA',   agency: 'nocturno', code: 'M3DU' },
-  { id: 'rafa',      name: 'Rafa',      codename: 'CUERVO',   agency: 'nocturno', code: 'CU3R' },
+  { id: 'alejandro', name: 'Alejandro', codename: 'HALCÓN',   agency: 'orbita' },
+  { id: 'ana',       name: 'Ana',       codename: 'VÍBORA',   agency: 'orbita' },
+  { id: 'bayantol',  name: 'Bayantol',  codename: 'TITÁN',    agency: 'orbita' },
+  { id: 'fran',      name: 'Fran',      codename: 'CENTELLA', agency: 'orbita' },
+  { id: 'jose',      name: 'José',      codename: 'BÚHO',     agency: 'orbita', agencyNoIsa: 'nocturno' },
+  { id: 'isa',       name: 'Isa',       codename: 'PANTERA',  agency: 'nocturno' },
+  { id: 'moruno',    name: 'Moruno',    codename: 'LOBO',     agency: 'nocturno' },
+  { id: 'inma',      name: 'Inma',      codename: 'MEDUSA',   agency: 'nocturno' },
+  { id: 'rafa',      name: 'Rafa',      codename: 'CUERVO',   agency: 'nocturno' },
   { id: 'andrea',    name: 'Andrea',    codename: 'EL OBJETIVO', agency: null, code: 'OBJ3', role: 'objetivo' }
 ];
 

@@ -38,6 +38,13 @@ assert.deepEqual(pts([m, ev('23:11', 'andrea', 'confirm', { ref: m.id, value: 's
 assert.deepEqual(pts([m, ev('23:11', 'ana', 'confirm', { ref: m.id, value: 'no' })]), [0, 0]);
 assert.equal(G.derive([ev('23:10', 'moruno', 'mission', { mission: 'p-moruno', target: 'inma' })]).pending.length, 0, 'no vale un compañero');
 
+const entra = (agent, movil) => ev('22:50', agent, 'roster', { ref: 'entrada', value: movil });
+const dentro = G.derive([entra('ana', 'm1'), entra('ana', 'm1'), entra('fran', 'm2'), entra('fran', 'm3')]).entradas;
+assert.deepEqual([dentro.ana.size, dentro.fran.size, dentro.rafa], [1, 2, undefined]);
+assert.equal(G.derive([entra('ana', 'no')]).isa, true, 'entrar no cambia quién juega');
+assert.equal(G.objetivoByCode('obj3').id, 'andrea');
+assert(D.AGENTS.every(a => a.role === 'objetivo' || !a.code), 'solo Andrea tiene código');
+
 // Candados: fallos, orden y límite
 const lock = (h, a, t) => ev(h, a, 'lock', { lock: 'l1', answer: t });
 assert.deepEqual(pts([lock('23:30', 'ana', 'x'), lock('23:31', 'inma', 'morche'), lock('23:32', 'fran', 'morche')]), [40, 100]);

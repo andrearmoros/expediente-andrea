@@ -1,14 +1,14 @@
 // Pantalla del móvil: agentes y Andrea (El Objetivo).
 import { GAME, AGENCIES, AGENTS, LOCKS, CLUES, MISSIONS, QUIZZES, FINAL, loadData } from './data.js';
 import { createStore } from './store.js';
+import { AGENTE, enlaceJugadores, partida } from './partida.js';
 import {
-  derive, esc, agentByCode, agentById, rivalOf, visibleMessages, missionsFor, flashInfo, flashAllowed,
+  derive, esc, objetivoByCode, agentById, rivalOf, visibleMessages, missionsFor, flashInfo, flashAllowed,
   isOpen, started, inTruce, gameOver, clockText, mins, tsOf, winner,
   scheduled, show, showText, wallTime, wallMins
 } from './game.js';
 
 const $ = s => document.querySelector(s);
-const SESSION = 'expediente-agente';
 
 let store = null;
 let me = null;
@@ -50,44 +50,89 @@ function toast(head, body) {
 }
 
 // ── Acceso ────────────────────────────────────────────
-function showLogin() {
-  $('#login').classList.remove('hidden');
-  $('#code').focus();
+const sessionKey = () => `expediente-agente-${partida()}`;
+function deviceId() {
+  const key = 'expediente-movil';
+  let id = localStorage.getItem(key);
+  if (!id) {
+    id = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(key, id);
+  }
+  return id;
 }
-$('#login-form').addEventListener('submit', e => {
-  e.preventDefault();
-  const a = agentByCode($('#code').value);
-  if (!a) { $('#login-error').textContent = 'Código no reconocido. Acceso denegado.'; return; }
-  start(a);
+const enteredElsewhere = id => [...(state.entradas[id] || [])].some(d => d !== deviceId());
+
+let loginHtml = '';
+function renderLogin() {
+  state = derive(events);
+  const html = state.players.map(a => `<button class="btn name" data-agent="${a.id}">${esc(a.name)}${state.entradas[a.id] ? '<span>Ya ha entrado</span>' : ''}</button>`).join('');
+  if (html === loginHtml) return;
+  $('#login-names').innerHTML = loginHtml = html;
+  $('#login-text').textContent = '¿Quién eres?';
+}
+$('#login-names').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const a = agentById(b.dataset.agent);
+  const question = enteredElsewhere(a.id)
+    ? `${a.name} ya ha entrado en otro móvil. Si continúas, Andrea lo verá. ¿Seguro que eres ${a.name}?`
+    : `¿Eres ${a.name}? Este móvil lo recordará toda la noche.`;
+  if (!confirm(question)) return;
+  localStorage.setItem(sessionKey(), a.id);
+  enter(a);
 });
 
-async function start(agent) {
+let registering = false;
+async function registerEntry() {
+  if (isAndrea() || registering || state.entradas[me.id]?.has(deviceId())) return;
+  registering = true;
+  try { await store.add({ type: 'roster', ref: 'entrada', value: deviceId(), agent: me.id, agency: myAgency() }); }
+  catch (err) { console.error(err); }
+  finally { registering = false; }
+}
+
+function enter(agent) {
   me = agent;
   if (isAndrea()) tab = 'control';
-  localStorage.setItem(SESSION, me.id);
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   $('#badge').textContent = me.codename.replace(/^EL /, '')[0];
   $('#codename').textContent = isAndrea() ? me.codename : 'AGENTE ' + me.codename;
   $('#view').innerHTML = '<div class="empty">Conectando con la central…</div>';
-  try {
-    store = await createStore(() => toast('SIN CONEXIÓN', 'No se reciben datos. Recarga la página.'));
-  } catch (err) {
-    console.error(err);
-    $('#view').innerHTML = '<div class="empty">No hay conexión con la central. Revisa internet y recarga la página.</div>';
-    return;
-  }
   const saved = localStorage.getItem(seenKey());
   seen = new Set(JSON.parse(saved || '[]'));
   firstRun = !saved;
-  store.subscribe(evs => { events = evs; render(); });
-  setInterval(render, 5000);
+  refresh();
+}
+
+function refresh() {
+  if (!events) return;
+  if (!me) return renderLogin();
+  render();
+  registerEntry();
+}
+
+async function connect() {
+  try {
+    store = await createStore(() => {
+      if (me) toast('SIN CONEXIÓN', 'No se reciben datos. Recarga la página.');
+      else $('#login-text').textContent = 'No se reciben datos. Recarga la página.';
+    });
+  } catch (err) {
+    console.error(err);
+    const text = 'No hay conexión con la central. Revisa internet y recarga la página.';
+    $('#login-text').textContent = text;
+    $('#view').innerHTML = `<div class="empty">${text}</div>`;
+    return;
+  }
+  store.subscribe(evs => { events = evs; refresh(); });
+  setInterval(refresh, 5000);
 }
 
 // ── Buzón y avisos ────────────────────────────────────
 let seen = new Set();
 let firstRun = true;
-const seenKey = () => `expediente-vistos-${new URLSearchParams(location.search).get('partida') || GAME.partida}-${me.id}`;
+const seenKey = () => `expediente-vistos-${partida()}-${me.id}`;
 
 function inbox() {
   const items = visibleMessages().map(m => ({ id: m.id, at: show(m.at), from: m.from, text: showText(m.text), ts: tsOf(m.at) }));
@@ -321,13 +366,31 @@ function startCard() {
       <button class="btn block">${scheduled() ? 'Cambiar la hora' : 'Programar'}</button></form>
     ${scheduled() ? `<details><summary class="tries">Ver el horario de la noche</summary>${timeline().map(([at, t]) => `<div class="feed"><span>${show(at)}</span>${esc(t)}</div>`).join('')}</details>` : ''}</div>`;
 }
+function accessCard() {
+  const inside = state.players.filter(a => state.entradas[a.id]).length;
+  const row = a => {
+    const n = state.entradas[a.id]?.size || 0;
+    return `<div class="access ${n > 1 ? 'twice' : n ? 'in' : ''}"><span>${esc(a.name)}</span><span>${n > 1 ? `⚠ Ha entrado en ${n} móviles` : n ? 'Ha entrado' : 'Falta'}</span></div>`;
+  };
+  return `<h2>Quién ha entrado (${inside} de ${state.players.length})</h2><div class="card">${state.players.map(row).join('')}
+    <button class="btn block" data-share>Compartir enlace de jugadores</button></div>`;
+}
+async function shareLink() {
+  const url = enlaceJugadores();
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Operación Expediente Andrea', url }); return; }
+    catch (err) { if (err.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('ENLACE COPIADO', 'Pégalo en el grupo de los jugadores.'); }
+  catch { prompt('Copia el enlace de jugadores:', url); }
+}
 function viewControl() {
   const flash = MISSIONS.filter(m => m.manual).map(m => {
     const f = flashInfo(m, state), ok = flashAllowed(m, state);
     return `<div class="clue"><div class="tx"><b>${esc(m.title)}</b><br>${esc(m.text)}${!ok ? '<br><span class="tries">Disponible cuando el Candado III esté resuelto.</span>' : ''}</div>
       <button class="btn" data-flash="${m.id}" ${f.launched || !ok || !started() || gameOver() ? 'disabled' : ''}>${f.active ? `${f.left} min` : f.launched ? 'Usado' : 'Lanzar'}</button></div>`;
   }).join('');
-  return header() + startCard() +
+  return header() + (started() ? '' : accessCard()) + startCard() +
     (state.pending.length ? '<h2>Pendientes de confirmar</h2>' + askCards(state.pending) : '') +
     `<h2>Dar o quitar puntos</h2><form class="card" data-bonus><select name="target" data-keep="b-t" aria-label="Agencia">${agencyOptions()}</select>
       <select name="value" data-keep="b-v" aria-label="Puntos">${[10, 20, 30, -10, -20].map(n => `<option value="${n}">${n > 0 ? '+' : ''}${n} puntos</option>`).join('')}</select>
@@ -341,7 +404,8 @@ function viewControl() {
       <button class="btn solid block">Enviar</button></form>
     <h2>Lanzar un relámpago</h2><div class="card">${flash}</div>
     <h2>Isa</h2><div class="card"><div class="x">${state.isa ? 'Isa juega: 5 contra 4, y NOCTURNO tiene una misión extra.' : 'Isa no viene: José juega en NOCTURNO y sois 4 contra 4.'} Déjalo decidido antes de empezar.</div>
-      <div class="row"><button class="btn" data-roster="${state.isa ? 'no' : 'si'}">${state.isa ? 'Isa no viene' : 'Isa sí viene'}</button></div></div>`;
+      <div class="row"><button class="btn" data-roster="${state.isa ? 'no' : 'si'}">${state.isa ? 'Isa no viene' : 'Isa sí viene'}</button></div></div>` +
+    (started() ? accessCard() : '');
 }
 
 // ── Final ─────────────────────────────────────────────
@@ -411,6 +475,7 @@ $('#view').addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   const d = b.dataset;
+  if ('share' in d) await shareLink();
   if (d.photo) { pendingMission = MISSIONS.find(x => x.id === d.photo); $('#camera').value = ''; $('#camera').click(); }
   if (d.confirm) await send({ type: 'confirm', ref: d.confirm, value: d.v });
   if (d.quiz) await send({ type: 'quiz', ref: d.quiz, value: d.v });
@@ -503,10 +568,11 @@ function compress(file, max = 900, quality = 0.72) {
 // ── Arranque ──────────────────────────────────────────
 try {
   await loadData();
-  const agent = agentByCode(new URLSearchParams(location.search).get('c') || '') || agentById(localStorage.getItem(SESSION) || '');
-  if (agent) start(agent); else showLogin();
+  const agent = objetivoByCode(new URLSearchParams(location.search).get('c') || '')
+    || agentById(AGENTE || localStorage.getItem(sessionKey()) || '');
+  if (agent) enter(agent); else $('#login').classList.remove('hidden');
+  await connect();
 } catch (err) {
   $('#login').classList.remove('hidden');
-  $('#login-form').classList.add('hidden');
   $('#login-text').textContent = err.message;
 }

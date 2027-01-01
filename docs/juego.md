@@ -14,10 +14,11 @@ El contenido es personal: sale de un formulario que los invitados rellenaron ant
 
 ## Quién participa
 
-**Los agentes** son los invitados. Cada uno entra con un enlace propio, que ya lo identifica, y tiene un nombre en clave y una agencia.
+**Los agentes** son los invitados. Todos abren **el mismo enlace**, tocan su nombre en la lista y lo confirman; entonces descubren su nombre en clave y su agencia, que ya están asignados. El móvil recuerda quién es cada uno.
 
-**Andrea es El Objetivo.** No compite. Ve las soluciones de los candados y dirige la noche desde **Control**:
+**Andrea es El Objetivo.** No compite y no aparece en la lista: entra con un enlace privado, que no debe compartir. Ve las soluciones de los candados y dirige la noche desde **Control**:
 
+- Comparte el enlace de los jugadores y ve quién ha entrado y quién falta.
 - Decide cuándo empieza el juego.
 - Da o quita puntos, con un motivo que ven todos.
 - Envía **información** a una agencia, gratis o cobrando puntos. Puede ser una pista real o un texto suyo, verdadero o falso.
@@ -25,7 +26,9 @@ El contenido es personal: sale de un formulario que los invitados rellenaron ant
 - Resuelve las verificaciones pendientes.
 - Pasa las pantallas del final.
 
-**El reparto depende de Isa.** Si juega, son 5 en ÓRBITA y 4 en NOCTURNO, que recibe una misión secreta más para compensar. Si no viene, José pasa de ÓRBITA a NOCTURNO y son 4 contra 4. Andrea debe marcarlo en Control antes de empezar.
+**El reparto depende de Isa.** Si juega, son 5 en ÓRBITA y 4 en NOCTURNO, que recibe una misión secreta más para compensar. Si no viene, José pasa de ÓRBITA a NOCTURNO y son 4 contra 4. Isa ha confirmado que viene, y es lo que la web da por hecho. Si cambiara, Andrea debe marcarlo en Control antes de compartir el enlace, y el nombre de Isa desaparecerá de la lista.
+
+**Si alguien elige un nombre ya usado en otro móvil**, la web le avisa pero le deja pasar, por si ha cambiado de teléfono. Andrea ve en Control que ese nombre ha entrado en dos móviles. No hay un botón para cambiar de nombre después de confirmarlo.
 
 ## Cómo se ganan y se gastan puntos
 
@@ -83,7 +86,7 @@ Una agencia puede sabotear a la otra una vez por candado, mientras la rival no l
 
 ## Cómo transcurre la noche
 
-Antes de empezar, los móviles solo muestran que están a la espera. Nada sucede hasta que Andrea pulsa «Empezar ahora» o fija una hora.
+Cada uno puede entrar cuando quiera. Antes de empezar, los móviles solo muestran que están a la espera. Nada sucede hasta que Andrea pulsa «Empezar ahora» o fija una hora.
 
 Estas horas son el **horario base**. Si Andrea empieza a las 00:00 en lugar de a las 23:00, todo se retrasa una hora.
 

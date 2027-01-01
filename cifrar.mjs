@@ -1,4 +1,4 @@
-// Cifra contenido.mjs en app/contenido.enc (AES-GCM) y escribe los enlaces de cada invitado.
+// Cifra contenido.mjs en app/contenido.enc (AES-GCM) y escribe el enlace de los jugadores y el de Andrea.
 // Uso:  node cifrar.mjs [https://direccion-de-la-web/]
 // secreto.json guarda la clave y el id de la partida real. No borrarlo ni cambiarlo: los enlaces repartidos dejarían de valer.
 import { randomBytes, createCipheriv } from 'node:crypto';
@@ -21,12 +21,17 @@ const out = Buffer.concat([iv, c.update(datos, 'utf8'), c.final(), c.getAuthTag(
 writeFileSync(at('app/contenido.enc'), out.toString('base64'));
 
 const base = process.argv[2] || 'https://andrearmoros.github.io/expediente-andrea/';
-const lista = extra => contenido.AGENTS.map(a => `${a.name}: ${base}?c=${a.code}${extra}#k=${clave}`).join('\n');
-writeFileSync(at('enlaces.txt'), `PARA LA FIESTA (uno a cada persona; no enseña nada hasta que Andrea da comienzo en Control)
-${lista('')}
+const objetivo = contenido.AGENTS.find(a => a.role === 'objetivo').code;
+const jugadores = extra => `${base}${extra ? '?' + extra : ''}#k=${clave}`;
+const andrea = extra => `${base}?c=${objetivo}${extra ? '&' + extra : ''}#k=${clave}`;
+const ensayo = 'partida=prueba-ensayo&hora=23:40';
+writeFileSync(at('enlaces.txt'), `PARA LA FIESTA
+Jugadores (el mismo para todos; cada uno elige su nombre): ${jugadores('')}
+Andrea (privado, enseña las soluciones): ${andrea('')}
 
-PARA ENSAYAR (empieza como si fueran las 23:40; al recargar vuelve a esa hora). No los repartas: enseñan las pruebas.
-${lista('&partida=prueba-ensayo&hora=23:40')}
+PARA ENSAYAR (empieza como si fueran las 23:40; al recargar vuelve a esa hora). No lo repartas: enseña las misiones.
+Jugadores: ${jugadores(ensayo)}
+Andrea: ${andrea(ensayo)}
 
 Panel de pruebas (solo en este ordenador): http://localhost:5173/panel.html#k=${clave}
 `);
