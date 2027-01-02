@@ -3,9 +3,11 @@ import { GAME, AGENCIES, AGENTS, LOCKS, MISSIONS, QUIZZES, FINAL, clave, loadDat
 import { createStore } from './store.js';
 import { REHEARSAL, selectGame, gameLink } from './partida.js';
 import { mountStrip } from './ensayo.js';
+import { simulatedGuests } from './invitados.js';
 import {
   derive, esc, objetivoByCode, agentById, rivalOf, winner, wallTime, startQuestion,
-  stepInfo, FINAL_STEP, lockActive, missionOpen, surpriseReady, canLaunch, secretMissionsOf, nextRescue, cluesOf, missing, activityFor
+  stepInfo, FINAL_STEP, lockActive, missionOpen, surpriseReady, canLaunch, secretMissionsOf, nextRescue, cluesOf, missing, activityFor,
+  quizOptions, heldAgents, entryRecord
 } from './game.js';
 
 const $ = s => document.querySelector(s);
@@ -69,8 +71,8 @@ const enteredElsewhere = id => [...(state.entradas[id] || [])].some(d => d !== d
 let loginHtml = '';
 function renderLogin() {
   state = derive(events);
-  const people = rehearsing ? [...AGENTS.filter(a => a.role === 'objetivo'), ...state.players] : state.players;
-  const html = people.map(a => `<button class="btn name" data-agent="${a.id}">${esc(a.name)}${state.entradas[a.id] ? '<span>Ya ha entrado</span>' : ''}</button>`).join('');
+  showStripPeople();
+  const html = (rehearsing ? rehearsalPeople() : state.players).map(a => `<button class="btn name" data-agent="${a.id}">${esc(a.name)}${state.entradas[a.id] ? '<span>Ya ha entrado</span>' : ''}</button>`).join('');
   if (html === loginHtml) return;
   $('#login-names').innerHTML = loginHtml = html;
   $('#login-text').textContent = '¿Quién eres?';
@@ -87,14 +89,19 @@ $('#login-names').addEventListener('click', e => {
   enter(a);
 });
 
+const session = () => `${run}/${me?.id}`;
 let registering = null;
+let registered = null;
 async function registerEntry() {
-  const current = run;
-  if (isAndrea() || registering === current || state.entradas[me.id]?.has(deviceId())) return;
-  registering = current;
-  try { await store.add({ type: 'roster', ref: 'entrada', value: deviceId(), agent: me.id, agency: myAgency() }); }
+  const current = session();
+  if (registering === run || registered === current) return;
+  const entry = entryRecord(state, me, deviceId(), rehearsing);
+  if (!entry) { registered = current; return; }
+  const entryRun = registering = run;
+  try { await store.add(entry); registered = current; }
   catch (err) { console.error(err); }
-  finally { if (registering === current) registering = null; }
+  finally { if (registering === entryRun) registering = null; }
+  if (registered === current && current !== session()) refresh();
 }
 
 function enter(agent) {
@@ -109,10 +116,39 @@ function enter(agent) {
   refresh();
 }
 
+function rehearsalPeople() {
+  const people = [...AGENTS.filter(a => a.role === 'objetivo'), ...(state || derive([])).players];
+  return !me || people.includes(me) ? people : [...people, me];
+}
+const showStripPeople = () => strip?.showPeople(rehearsalPeople(), me);
+
+function switchPerson(id) {
+  const agent = agentById(id);
+  if (!agent || agent === me) return;
+  localStorage.setItem(sessionKey(), agent.id);
+  resetScreen();
+  enter(agent);
+}
+
+async function actAsGuests() {
+  if (!state) return toast('CONECTANDO', 'Espera un momento y vuelve a pulsar.');
+  const held = heldAgents({ holders: { ...state.holders, [deviceId()]: me?.id } });
+  const todo = simulatedGuests(state, held);
+  if (!todo.length) {
+    const waiting = missing(state);
+    return toast('INVITADOS SIMULADOS', `No les queda nada por hacer.${waiting.length ? ` Faltan: ${waiting.join(', ')}. No actúan por quien tiene un móvil.` : ''}`);
+  }
+  const current = run;
+  try { await store.simulate(todo); }
+  catch (err) { if (current === run) toast('ERROR DE TRANSMISIÓN', err.message); return; }
+  if (current === run && !document.querySelector('.toast')) toast('INVITADOS SIMULADOS', 'Ya han hecho su parte.');
+}
+
 function refresh() {
   if (!events) return;
   if (!me) return renderLogin();
   render();
+  showStripPeople();
   registerEntry();
 }
 
@@ -121,18 +157,23 @@ function clearView() {
   $('#view').innerHTML = '<div class="empty">Conectando…</div>';
 }
 
-function openRun(name) {
-  const restarted = run !== null;
-  run = name;
-  events = state = shownStep = pendingMission = null;
-  loginHtml = '';
-  $('#login-names').innerHTML = '';
-  $('#login-text').textContent = 'Conectando…';
+function resetScreen() {
+  shownStep = pendingMission = null;
   document.querySelectorAll('.toast').forEach(t => t.remove());
   document.body.classList.remove('sending');
   unread.clear();
   clearView();
   window.scrollTo(0, 0);
+}
+
+function openRun(name) {
+  const restarted = run !== null;
+  run = name;
+  events = state = null;
+  loginHtml = '';
+  $('#login-names').innerHTML = '';
+  $('#login-text').textContent = 'Conectando…';
+  resetScreen();
   if (!me) return;
   loadSeen();
   if (restarted) firstRun = false;
@@ -321,7 +362,6 @@ function viewMissions() {
 }
 
 // ── Concurso ──────────────────────────────────────────
-function options(q) { return q.options ? q.options.map(o => [o, o]) : AGENTS.map(a => [a.id, a.name]); }
 function quizCard(q) {
   const res = state.quizResult[q.id], closed = !!res;
   return `<div class="card"><div class="k"><span>${closed ? 'Concurso cerrado' : 'Concurso'}</span><span>Hasta +${GAME.quizPoints}</span></div>
@@ -330,7 +370,7 @@ function quizCard(q) {
       : '<div class="tries">Cuenta lo que contestéis todos. Puedes cambiar tu respuesta hasta que Andrea lo cierre. La agencia que más acierte gana una pista.</div>'}
     ${q.questions.map(x => {
       const ref = q.id + '-' + x.id, my = state.answers[ref]?.[me.id];
-      return `<div class="q">${esc(x.text)}</div><div class="opts">${options(x).map(([v, t]) =>
+      return `<div class="q">${esc(x.text)}</div><div class="opts">${quizOptions(x).map(([v, t]) =>
         `<button class="opt ${my === v ? 'on' : ''} ${closed && x.answer.includes(v) ? 'good' : ''}" ${closed ? 'disabled' : ''} data-quiz="${ref}" data-v="${esc(v)}">${closed && x.answer.includes(v) ? '✓ ' : ''}${esc(t)}</button>`).join('')}</div>
         ${closed && x.reveal ? `<div class="tries">${esc(x.reveal)}</div>` : ''}`;
     }).join('')}</div>`;
@@ -495,11 +535,11 @@ $('#nav').addEventListener('click', e => {
 
 let busy = null;
 async function send(ev) {
-  const current = run;
+  const current = session(), currentRun = run;
   if (!state || busy === current) return false;
   busy = current;
-  try { await store.add({ ...ev, agent: me.id, agency: myAgency() || 'objetivo' }); return current === run; }
-  catch (err) { if (current === run) toast('ERROR DE TRANSMISIÓN', err.message); return false; }
+  try { await store.add({ ...ev, agent: me.id, agency: myAgency() || 'objetivo' }); return current === session(); }
+  catch (err) { if (currentRun === run) toast('ERROR DE TRANSMISIÓN', err.message); return false; }
   finally { if (busy === current) busy = null; }
 }
 
@@ -590,7 +630,7 @@ function compress(file, max = 900, quality = 0.72) {
 }
 
 // ── Arranque ──────────────────────────────────────────
-const strip = rehearsing ? mountStrip({ onRestart: restartRehearsal }) : null;
+const strip = rehearsing ? mountStrip({ onPerson: switchPerson, onGuests: actAsGuests, onRestart: restartRehearsal }) : null;
 try {
   if (!game) throw new Error('Este enlace ya no es válido. Pide a Andrea el enlace actual.');
   await loadData();

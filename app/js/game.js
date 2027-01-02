@@ -24,6 +24,7 @@ export function esc(s) {
 }
 export const agentById = id => AGENTS.find(a => a.id === id);
 export const objetivoByCode = code => AGENTS.find(a => a.role === 'objetivo' && a.code === code.trim().toUpperCase());
+export const quizOptions = q => q.options ? q.options.map(o => [o, o]) : AGENTS.map(a => [a.id, a.name]);
 export const rivalOf = agency => Object.keys(AGENCIES).find(k => k !== agency);
 const byId = (list, id) => list.find(x => x.id === id);
 const perAgency = fn => Object.fromEntries(Object.keys(AGENCIES).map(k => [k, fn()]));
@@ -36,6 +37,7 @@ export function derive(events) {
   const s = {
     isa: true,
     entradas: {},
+    holders: {},
     step: 0, stepTs: 0, over: false,
     stepTimes: {},
     page: 0, pageTs: 0,
@@ -53,7 +55,7 @@ export function derive(events) {
     photos: [], feed: [], notices: []
   };
   // La lista de quién juega se aplica a toda la partida, sea cual sea el momento en que se marque.
-  for (const ev of events) if (ev.type === 'roster' && ev.agent === 'andrea') s.isa = ev.value !== 'no';
+  for (const ev of events) if (ev.type === 'roster' && ev.agent === 'andrea' && ev.ref !== 'entrada') s.isa = ev.value !== 'no';
   for (const ev of events) if (ev.type === 'roster' && ev.ref === 'entrada' && ev.value) (s.entradas[ev.agent] ||= new Set()).add(ev.value);
   s.agencyOf = id => { const a = agentById(id); return !a ? null : !s.isa && a.agencyNoIsa || a.agency; };
   s.players = AGENTS.filter(a => a.agency && (s.isa || a.id !== 'isa'));
@@ -100,6 +102,8 @@ export function derive(events) {
   };
 
   const all = events.map(e => ({ ...e, agency: s.agencyOf(e.agent) })).sort((a, b) => a.ts - b.ts);
+
+  for (const ev of all) if (ev.type === 'roster' && ev.ref === 'entrada' && ev.value) s.holders[ev.value] = ev.agent;
 
   for (const ev of all) {
     const now = stepInfo(s.step);
@@ -222,6 +226,12 @@ export function missing(s) {
   }
   const ready = k => info.kind === 'lock' ? s.locks[info.ref][k].opened : (s.done[info.ref] || []).some(d => d.agency === k);
   return Object.keys(AGENCIES).filter(k => !ready(k)).map(k => AGENCIES[k].name);
+}
+
+export const heldAgents = s => new Set(Object.values(s.holders).filter(id => agentById(id)?.agency));
+export function entryRecord(s, agent, device, rehearsal) {
+  const recorded = rehearsal ? s.holders[device] === agent.id : agent.role === 'objetivo' || s.entradas[agent.id]?.has(device);
+  return recorded ? null : { type: 'roster', ref: 'entrada', value: device, agent: agent.id, agency: s.agencyOf(agent.id) || 'objetivo' };
 }
 
 export function startQuestion(s, rehearsal) {
