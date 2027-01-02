@@ -30,7 +30,7 @@ jobs:
       - name: Pasar las pruebas
         run: node probar.mjs
       - name: Quitar las herramientas de desarrollo
-        run: rm app/panel.html app/dev-server.mjs
+        run: rm app/dev-server.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: app

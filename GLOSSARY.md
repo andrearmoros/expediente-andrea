@@ -82,6 +82,10 @@ _Avoid_: sesión, sala
 Partida que no cuenta y que sirve para comprobar el juego antes de la partida real, con su mismo contenido.
 _Avoid_: partida de prueba, test, simulacro, demo
 
+**Invitado simulado**:
+Agente que nadie tiene en un móvil durante un ensayo y que hace lo que falta en el paso actual cuando se le pide.
+_Avoid_: bot, jugador automático, IA
+
 **Fase**:
 Cada una de las tres partes iguales de la partida: foto, concurso y candado.
 _Avoid_: ronda, bloque, nivel

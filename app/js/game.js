@@ -1,6 +1,5 @@
 // Motor del juego: reglas y cálculo del estado a partir de la lista de eventos.
 import { GAME, AGENCIES, AGENTS, MISSIONS, LOCKS, CLUES, QUIZZES, MESSAGES } from './data.js';
-import { TEST } from './partida.js';
 
 const KINDS = ['photo', 'quiz', 'lock'];
 export const LAST_STEP = 9;
@@ -12,7 +11,6 @@ export function stepInfo(step) {
 }
 const lockStep = lockId => (GAME.phases.findIndex(p => p.lock === lockId) + 1) * KINDS.length;
 export const lockActive = (lockId, s) => s.step >= lockStep(lockId);
-export const startAllowed = (now = Date.now(), test = TEST) => test || now >= new Date(GAME.date + 'T12:00:00').getTime();
 export const wallTime = ts => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // ── Utilidades ────────────────────────────────────────
@@ -26,6 +24,7 @@ export function esc(s) {
 }
 export const agentById = id => AGENTS.find(a => a.id === id);
 export const objetivoByCode = code => AGENTS.find(a => a.role === 'objetivo' && a.code === code.trim().toUpperCase());
+export const quizOptions = q => q.options ? q.options.map(o => [o, o]) : AGENTS.map(a => [a.id, a.name]);
 export const rivalOf = agency => Object.keys(AGENCIES).find(k => k !== agency);
 const byId = (list, id) => list.find(x => x.id === id);
 const perAgency = fn => Object.fromEntries(Object.keys(AGENCIES).map(k => [k, fn()]));
@@ -34,10 +33,11 @@ const perAgency = fn => Object.fromEntries(Object.keys(AGENCIES).map(k => [k, fn
 const SOLO_ANDREA = ['bonus', 'flash', 'info', 'roster'];
 const HASTA_EL_FINAL = ['mission', 'lock', 'bonus', 'info', 'flash', 'quiz'];
 
-export function derive(events, test = TEST) {
+export function derive(events) {
   const s = {
     isa: true,
     entradas: {},
+    holders: {},
     step: 0, stepTs: 0, over: false,
     stepTimes: {},
     page: 0, pageTs: 0,
@@ -55,7 +55,7 @@ export function derive(events, test = TEST) {
     photos: [], feed: [], notices: []
   };
   // La lista de quién juega se aplica a toda la partida, sea cual sea el momento en que se marque.
-  for (const ev of events) if (ev.type === 'roster' && ev.agent === 'andrea') s.isa = ev.value !== 'no';
+  for (const ev of events) if (ev.type === 'roster' && ev.agent === 'andrea' && ev.ref !== 'entrada') s.isa = ev.value !== 'no';
   for (const ev of events) if (ev.type === 'roster' && ev.ref === 'entrada' && ev.value) (s.entradas[ev.agent] ||= new Set()).add(ev.value);
   s.agencyOf = id => { const a = agentById(id); return !a ? null : !s.isa && a.agencyNoIsa || a.agency; };
   s.players = AGENTS.filter(a => a.agency && (s.isa || a.id !== 'isa'));
@@ -103,16 +103,17 @@ export function derive(events, test = TEST) {
 
   const all = events.map(e => ({ ...e, agency: s.agencyOf(e.agent) })).sort((a, b) => a.ts - b.ts);
 
+  for (const ev of all) if (ev.type === 'roster' && ev.ref === 'entrada' && ev.value) s.holders[ev.value] = ev.agent;
+
   for (const ev of all) {
     const now = stepInfo(s.step);
     if (!now && HASTA_EL_FINAL.includes(ev.type)) continue;
 
     if (ev.type === 'step') {
+      if (ev.ref === 'salto') continue;
       const n = Number(ev.value);
       if (ev.ref === 'juego') {
         if (ev.agent === 'andrea' && n === s.step + 1 && n <= FINAL_STEP) advance(ev.ts);
-      } else if (ev.ref === 'salto') {
-        while (test && s.step < Math.min(n, FINAL_STEP)) advance(ev.ts);
       } else if (s.over && n === s.page + 1) { s.page = n; s.pageTs = ev.ts; }
       continue;
     }
@@ -225,6 +226,18 @@ export function missing(s) {
   }
   const ready = k => info.kind === 'lock' ? s.locks[info.ref][k].opened : (s.done[info.ref] || []).some(d => d.agency === k);
   return Object.keys(AGENCIES).filter(k => !ready(k)).map(k => AGENCIES[k].name);
+}
+
+export const heldAgents = s => new Set(Object.values(s.holders).filter(id => agentById(id)?.agency));
+export function entryRecord(s, agent, device, rehearsal) {
+  const recorded = rehearsal ? s.holders[device] === agent.id : agent.role === 'objetivo' || s.entradas[agent.id]?.has(device);
+  return recorded ? null : { type: 'roster', ref: 'entrada', value: device, agent: agent.id, agency: s.agencyOf(agent.id) || 'objetivo' };
+}
+
+export function startQuestion(s, rehearsal) {
+  if (rehearsal) return 'Esto es un ensayo: no cuenta. ¿Empezar para todos los móviles?';
+  const absent = s.players.filter(a => !s.entradas[a.id]).map(a => a.name);
+  return `Vas a empezar la partida real y no se puede deshacer. ${absent.length ? `No han entrado todavía: ${absent.join(', ')}.` : 'Han entrado todos.'} ¿Empezar para todos?`;
 }
 
 export function activityFor(agent, s) {
