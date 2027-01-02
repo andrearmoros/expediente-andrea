@@ -86,7 +86,7 @@ for (const x of D.MESSAGES) assert(!/\d:\d\d|tregua|relámpago|compra|vende|sabo
 const [l1, l2, l3] = D.LOCKS;
 for (const [l, ok, ko] of [
   [l1, ['Morche', 'el MORCHE', 'En el morche!'], ['camama', 'málaga']],
-  [l2, ['Moruno y Bayantol', 'byantolr, pinchito', 'LOBO TITÁN'], ['moruno', 'Fran y Bayantol', 'moruno bayantol fran rafa jose inma']],
+  [l2, ['Fran e Inma', 'maku, goñi', 'CENTELLA MEDUSA'], ['fran', 'Fran y Bayantol', 'moruno bayantol fran rafa jose inma']],
   [l3, ['Paiba lleva tacones', 'paiba usa tacones en casa', 'PAIBA TACONES'], ['paiba lleva mocasines', 'lleva tacones']]
 ]) { ok.forEach(a => assert(G.lockMatches(l, a), a)); ko.forEach(a => assert(!G.lockMatches(l, a), a)); }
 
