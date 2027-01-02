@@ -41,7 +41,7 @@ Cada uno puede entrar cuando quiera. Antes de empezar, los móviles solo muestra
 | 2 | Segunda foto de agencia | Segundo concurso | Candado II |
 | 3 | Tercera foto de agencia | Tercer concurso | Candado III |
 
-No hay horario. **Andrea pulsa «Siguiente» y todos los móviles cambian de paso a la vez**, después de confirmarlo. El tiempo que aparece es orientativo y nunca cierra nada. No se puede volver a un paso anterior. La partida se puede empezar cualquier día y a cualquier hora. Para que nadie empiece la partida real por error, la primera confirmación avisa de que es la partida real, de que no se puede deshacer y de quién no ha entrado todavía. En un ensayo, avisa de que es un ensayo.
+No hay horario. **Andrea pulsa «Siguiente» y todos los móviles cambian de paso a la vez**, después de confirmarlo. El tiempo que aparece es orientativo y nunca cierra nada. En la partida real no se puede volver a un paso anterior ni saltarse ninguno. La partida se puede empezar cualquier día y a cualquier hora. Para que nadie empiece la partida real por error, la primera confirmación avisa de que es la partida real, de que no se puede deshacer y de quién no ha entrado todavía. En un ensayo, avisa de que es un ensayo.
 
 Control enseña quién falta en cada paso: qué agencia no ha mandado la foto, qué agentes no han contestado todo el concurso o qué agencia no ha abierto el candado.
 
@@ -121,13 +121,14 @@ Las misiones secretas que quedaron pendientes todavía puede decidirlas Andrea y
 
 Un **ensayo** es una partida que no cuenta, con el mismo contenido y las mismas reglas. Hay un único enlace de ensayo, que no cambia nunca: todos los móviles que lo abren entran en el mismo. Andrea también aparece en la lista de nombres. Por eso **el enlace enseña las soluciones** y no debe llegar al grupo.
 
-Basta un móvil para ensayar la partida entera. Todas las pantallas llevan una franja que dice «ENSAYO» y permite:
+Basta un móvil para ensayar la partida entera. Qué probar con uno, dos o tres móviles, y qué debería pasar, está en la [guía de ensayo](ensayo.md). Todas las pantallas llevan una franja que dice «ENSAYO» y permite:
 
 - **Cambiar de persona.** Se elige a Andrea o a cualquier agente que juegue, tantas veces como haga falta y sin confirmaciones. No cambia los puntos, las respuestas ni quién viene a la fiesta. El móvil recuerda a la última persona elegida aunque se recargue la página o se empiece de nuevo.
 - **«Que actúen los invitados».** Los **invitados simulados** hacen lo que falta en el paso actual: mandan la foto, contestan el concurso con aciertos y fallos, o abren el candado. También confirman las misiones secretas que esperan su respuesta. Si no les queda nada por hacer, la web lo dice.
+- **«Ir a…».** Lleva todos los móviles a cualquier paso o directamente al expediente, después de confirmarlo. Hacia delante, los invitados simulados completan cada paso que falta antes de pasar al siguiente, así que se llega con puntos y pistas; el paso elegido queda sin tocar. Para volver atrás o repetir el paso actual, el ensayo empieza de nuevo y avanza desde la espera. Mientras dura, la franja muestra el progreso y no deja usar las demás herramientas. Si algo falla, lo dice y el ensayo se queda en el paso al que haya llegado.
 - **«Empezar de nuevo».** Después de confirmarlo, todos los móviles conectados vuelven a la espera sin recargar, con todo a cero y cada uno con la misma persona.
 
-Los invitados simulados solo actúan al pulsar el botón y nunca por un agente que alguien tenga en un móvil, así que se puede probar qué pasa cuando una persona no contesta. Si todos los agentes de una agencia están en algún móvil, nadie actúa por ella. Un móvil sigue contando con su última persona aunque se cierre, hasta que cambia de persona o se empieza de nuevo.
+Los invitados simulados solo actúan cuando se les pide, con su botón o al ir a un paso, y nunca por un agente que alguien tenga en un móvil, así que se puede probar qué pasa cuando una persona no contesta. Si todos los agentes de una agencia están en algún móvil, nadie actúa por ella. Un móvil sigue contando con su última persona aunque se cierre, hasta que cambia de persona o se empieza de nuevo.
 
 No empiezan misiones secretas, no niegan ninguna, no fallan candados, no mandan fotos de misiones sorpresa ni participan en el final. Todo eso se prueba cambiando de persona.
 

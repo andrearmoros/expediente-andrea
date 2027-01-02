@@ -4,6 +4,7 @@ import { createStore } from './store.js';
 import { REHEARSAL, selectGame, gameLink } from './partida.js';
 import { mountStrip } from './ensayo.js';
 import { simulatedGuests } from './invitados.js';
+import { batchesToLeave, startsOver } from './salto.js';
 import {
   derive, esc, objetivoByCode, agentById, rivalOf, winner, wallTime, startQuestion,
   stepInfo, FINAL_STEP, lockActive, missionOpen, surpriseReady, canLaunch, secretMissionsOf, nextRescue, cluesOf, missing, activityFor,
@@ -130,10 +131,11 @@ function switchPerson(id) {
   enter(agent);
 }
 
+const heldNow = (earlier = {}) => heldAgents({ holders: { ...earlier, ...state.holders, [deviceId()]: me?.id } });
+
 async function actAsGuests() {
   if (!state) return toast('CONECTANDO', 'Espera un momento y vuelve a pulsar.');
-  const held = heldAgents({ holders: { ...state.holders, [deviceId()]: me?.id } });
-  const todo = simulatedGuests(state, held);
+  const todo = simulatedGuests(state, heldNow());
   if (!todo.length) {
     const waiting = missing(state);
     return toast('INVITADOS SIMULADOS', `No les queda nada por hacer.${waiting.length ? ` Faltan: ${waiting.join(', ')}. No actúan por quien tiene un móvil.` : ''}`);
@@ -184,6 +186,45 @@ async function restartRehearsal() {
   catch (err) { toast('NO SE HA EMPEZADO DE NUEVO', err.message); }
 }
 
+const STEP_TIMEOUT = 15000;
+async function until(ready) {
+  const deadline = Date.now() + STEP_TIMEOUT;
+  while (!ready()) {
+    if (Date.now() > deadline) throw new Error('No llegan datos. Revisa la conexión e inténtalo otra vez.');
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+}
+
+async function goToStep(target) {
+  if (!state) return toast('CONECTANDO', 'Espera un momento y vuelve a elegir el paso.');
+  const name = stepName(target), back = startsOver(state, target);
+  if (!confirm(back
+    ? `¿Ir a «${name}»? El ensayo empieza de nuevo en todos los móviles, se pierde lo que lleváis y los invitados simulados completan los pasos anteriores.`
+    : `¿Llevar todos los móviles a «${name}»? Los invitados simulados completan los pasos que faltan.`)) return;
+  const { holders } = state;
+  strip.showProgress(`Yendo a «${name}»…`);
+  try {
+    if (back) {
+      const previous = run;
+      await store.restart();
+      await until(() => run !== previous && state);
+    }
+    const current = run;
+    const checkRun = () => { if (run !== current) throw new Error('Se ha empezado el ensayo de nuevo desde otro móvil.'); };
+    while (state.step < target) {
+      const { step } = state;
+      strip.showProgress(`Yendo a «${name}»… Quedan ${target - step}`);
+      for (const batch of batchesToLeave(state, heldNow(holders))) {
+        checkRun();
+        await store.simulate(batch);
+      }
+      await until(() => run !== current || state.step > step);
+      checkRun();
+    }
+  } catch (err) { toast('NO SE HA LLEGADO AL PASO', err.message); }
+  finally { strip.showProgress(''); }
+}
+
 async function connect() {
   try {
     store = await createStore(game, {
@@ -201,7 +242,7 @@ async function connect() {
     $('#view').innerHTML = `<div class="empty">${text}</div>`;
     return;
   }
-  strip?.enable();
+  strip?.enable(Array.from({ length: FINAL_STEP }, (_, i) => [i + 1, stepName(i + 1)]));
   setInterval(refresh, 5000);
 }
 
@@ -630,7 +671,7 @@ function compress(file, max = 900, quality = 0.72) {
 }
 
 // ── Arranque ──────────────────────────────────────────
-const strip = rehearsing ? mountStrip({ onPerson: switchPerson, onGuests: actAsGuests, onRestart: restartRehearsal }) : null;
+const strip = rehearsing ? mountStrip({ onPerson: switchPerson, onGuests: actAsGuests, onStep: goToStep, onRestart: restartRehearsal }) : null;
 try {
   if (!game) throw new Error('Este enlace ya no es válido. Pide a Andrea el enlace actual.');
   await loadData();

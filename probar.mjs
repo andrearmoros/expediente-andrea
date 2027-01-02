@@ -9,6 +9,7 @@ const D = await import('./app/js/data.js'); await D.loadData();
 const G = await import('./app/js/game.js');
 const P = await import('./app/js/partida.js');
 const I = await import('./app/js/invitados.js');
+const J = await import('./app/js/salto.js');
 
 for (const search of ['', '?c=x', '?utm_source=chat']) assert.equal(P.selectGame(search), 'real', search);
 for (const search of ['?partida=ensayo', '?c=x&partida=ensayo']) assert.equal(P.selectGame(search), 'ensayo', search);
@@ -316,4 +317,45 @@ const confirmada = guarda(pide(reclamada).filter(x => x.type === 'confirm'));
 assert.deepEqual(puntos([...reclamada, ...confirmada, ...confirmada]), [0, 20], 'confirmar dos veces no puntúa dos veces');
 const conSorpresa = partida(candado, lanza('x1'));
 assert(pide(conSorpresa).every(x => x.type === 'lock'), 'no mandan misiones sorpresa ni empiezan secretas');
+
+const viaja = (e, destino, held = []) => {
+  while (G.derive(e).step < destino) {
+    const { step } = G.derive(e), envios = J.batchesToLeave(G.derive(e), new Set(held));
+    envios.flat().forEach(assertStorable);
+    assert(envios.every(x => x.length), 'ningún envío va vacío');
+    envios.forEach((envio, i) => {
+      e = [...e, ...guarda(envio)];
+      assert.equal(G.derive(e).step, i === envios.length - 1 ? step + 1 : step, 'el paso cambia solo cuando ya está guardado lo demás');
+    });
+  }
+  return e;
+};
+for (const asistencia of [[], [sinIsa()]]) {
+  const fin = G.derive(viaja(asistencia, G.FINAL_STEP));
+  assert.deepEqual([fin.step, fin.over, fin.page], [10, true, 0]);
+  for (const k of ['orbita', 'nocturno']) {
+    assert(fin.points[k] > 0);
+    assert(D.LOCKS.every(l => fin.locks[l.id][k].opened && G.cluesOf(k, l.id, fin).length > 0));
+  }
+  for (const q of D.QUIZZES) for (const p of q.questions) assert.equal(Object.keys(fin.answers[q.id + '-' + p.id]).length, fin.players.length, 'nadie contesta tarde');
+}
+const enCandado = viaja([], 6);
+assert.deepEqual([G.derive(enCandado).step, falta(enCandado)], [6, ['ÓRBITA', 'NOCTURNO']], 'el paso de destino queda sin tocar');
+assert(pistas(enCandado, 'l2').every(x => x.length > 0), 'se llega al candado con pistas');
+assert.deepEqual(falta(viaja([], 2)).length, jugando.length);
+const aMedias = viaja(partida(paso(1), foto('ana', 'a1')), 3);
+assert.equal(G.derive(aMedias).done.a1[0].agent, 'ana', 'se conserva lo que ya estaba hecho');
+
+const conAna = G.derive(viaja([], G.FINAL_STEP, ['ana']));
+assert(conAna.over && Object.values(conAna.answers).every(x => !x.ana && x.fran), 'lo que no ha hecho un agente ocupado queda sin hacer');
+const sinOrbita = G.derive(viaja([], 9, ORBITA));
+assert.deepEqual([sinOrbita.step, sinOrbita.points.orbita], [9, 0]);
+assert(['l1', 'l2'].every(l => !sinOrbita.locks[l].orbita.opened && sinOrbita.locks[l].nocturno.opened));
+const todosOcupados = G.derive(viaja([], G.FINAL_STEP, jugando));
+assert.deepEqual([todosOcupados.over, todosOcupados.points], [true, { orbita: 0, nocturno: 0 }]);
+assert.deepEqual(puntos(viaja(reclamada, 2)), [40, 40], 'confirman las misiones secretas antes de avanzar');
+
+const enFinal = avanza(1, 10);
+assert.deepEqual([[[], 1], [candado, 4], [candado, 10], [candado, 3], [candado, 1], [enFinal, 10]].map(([e, destino]) => J.startsOver(G.derive(e), destino)),
+  [false, false, false, true, true, true], 'solo se empieza de nuevo para repetir un paso o volver atrás');
 console.log('Todo correcto');
