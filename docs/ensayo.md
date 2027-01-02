@@ -21,8 +21,8 @@ La franja tiene cuatro herramientas:
 
 - **Hacia delante:** los invitados simulados completan cada paso que falta y la partida avanza sola. Se llega con puntos y pistas creíbles, y el paso elegido queda sin tocar.
 - **Hacia atrás, o para repetir el paso actual:** el ensayo empieza de nuevo y avanza desde la espera. Se pierde lo que llevabais. Si habíais marcado que Isa no viene, hay que marcarlo otra vez.
-- Nadie actúa por los agentes que están en un móvil. Lo que no hayan hecho en los pasos saltados se queda sin hacer.
-- Mientras dura, la franja dice a dónde vais y sus herramientas no se pueden usar. No recargues ese móvil: el salto se pararía en el paso al que haya llegado.
+- Nadie actúa por los agentes que están en un móvil. Lo que no hayan hecho en los pasos saltados se queda sin hacer. Después de empezar de nuevo o de ir hacia atrás, un móvil bloqueado o cerrado deja de contar hasta que se vuelva a abrir.
+- Mientras dura, la franja dice a dónde vais y sus herramientas no se pueden usar. No recargues ese móvil: el salto se pararía en el paso al que haya llegado. Tampoco pulses «Siguiente» en ningún móvil: un paso podría cerrarse antes de que actúen los invitados.
 - Si algo falla, aparece un aviso y el ensayo se queda en un paso normal. Elige el destino otra vez para seguir.
 
 ## Con un móvil

@@ -54,7 +54,7 @@ La partida real no tiene franja ni herramientas de ensayo. Solo avanza con «Sig
 - Dos pestañas del mismo navegador y la misma dirección cuentan como un solo móvil.
 - Lo que hacen los invitados simulados se guarda de una vez: o todo o nada. `store.simulate` se niega a funcionar en la partida real.
 - «Ir a…» no tiene eventos propios. Por cada paso envía lo que hacen los invitados simulados, espera a que el servidor lo guarde y envía el mismo avance que «Siguiente». Hacia atrás, antes crea un reinicio.
-- En un salto hacia atrás siguen ocupados los agentes que lo estaban antes del reinicio, aunque su móvil tarde en volver a registrarse o ya esté cerrado.
+- Solo mientras dura un salto hacia atrás, siguen ocupados los agentes que lo estaban antes del reinicio, aunque su móvil tarde en volver a registrarse o ya esté cerrado.
 - Las herramientas de ensayo esperan 15 segundos al servidor y después avisan. Lo que hicieron los invitados o un avance puede llegar más tarde, al volver la conexión; no deja la partida a medias.
 - La persona se recuerda en el móvil para todos los ensayos, y los avisos ya vistos, para cada uno.
 - Cualquier otro valor de `?partida`, incluidos los enlaces de ensayo antiguos, muestra que el enlace ya no es válido.
