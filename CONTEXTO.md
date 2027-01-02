@@ -26,12 +26,15 @@ El repositorio tiene todo el código fuente y es público, por decisión de Andr
 | `app/js/partida.js` | Qué partida abre el enlace, qué ensayo está en curso y cómo se escriben los enlaces. |
 | `app/js/ensayo.js` | Franja «ENSAYO» con sus herramientas. |
 | `app/js/invitados.js` | `simulatedGuests(estado, ocupados)`: qué harían los invitados simulados. Devuelve eventos normales y no envía nada. |
+| `app/js/salto.js` | Ir a un paso en un ensayo: qué hay que enviar para salir de cada paso y cuándo hay que empezar de nuevo. |
 | `app/js/foto-ensayo.js` | La foto que mandan los invitados simulados. |
 | `app/js/game.js` | Pasos y reglas: `derive(events)` calcula todo el estado. |
 | `app/js/store.js` | Eventos en Firestore. En un ensayo, sigue los reinicios. |
 | `app/js/player.js` | Pantallas de los agentes, control de Andrea y final. |
 
 ## Cómo ensayar
+Qué probar y qué debería pasar: [`docs/ensayo.md`](docs/ensayo.md).
+
 Hay un solo enlace de ensayo (`?partida=ensayo`), que no cambia nunca y está en `enlaces.txt`. Todos los móviles que lo abren entran en el mismo ensayo. En la lista de nombres también aparece Andrea, así que el enlace **enseña las soluciones**: no lo mandes al grupo.
 
 En el ordenador:
@@ -39,7 +42,7 @@ En el ordenador:
 2. `node app/dev-server.mjs`
 3. Abrir el enlace de ensayo. Necesita internet, porque usa Firebase. `localhost` y `127.0.0.1` valen como dos dispositivos distintos.
 
-Basta un navegador: la franja «ENSAYO», que está en todas las pantallas, permite cambiar de persona y pedir a los invitados simulados que hagan lo que falta en el paso. «Empezar de nuevo» devuelve todos los móviles conectados a la espera, y cada uno conserva su persona.
+Basta un navegador: la franja «ENSAYO», que está en todas las pantallas, permite cambiar de persona, pedir a los invitados simulados que hagan lo que falta en el paso e ir a cualquier paso. «Empezar de nuevo» devuelve todos los móviles conectados a la espera, y cada uno conserva su persona.
 
 La partida real no tiene franja ni herramientas de ensayo. Solo avanza con «Siguiente».
 
@@ -50,6 +53,9 @@ La partida real no tiene franja ni herramientas de ensayo. Solo avanza con «Sig
 - Después de un reinicio, cada móvil conectado vuelve a registrar a su persona.
 - Dos pestañas del mismo navegador y la misma dirección cuentan como un solo móvil.
 - Lo que hacen los invitados simulados se guarda de una vez: o todo o nada. `store.simulate` se niega a funcionar en la partida real.
+- «Ir a…» no tiene eventos propios. Por cada paso envía lo que hacen los invitados simulados, espera a que el servidor lo guarde y envía el mismo avance que «Siguiente». Hacia atrás, antes crea un reinicio.
+- Solo mientras dura un salto hacia atrás, siguen ocupados los agentes que lo estaban antes del reinicio, aunque su móvil tarde en volver a registrarse o ya esté cerrado.
+- Las herramientas de ensayo esperan 15 segundos al servidor y después avisan. Lo que hicieron los invitados o un avance puede llegar más tarde, al volver la conexión; no deja la partida a medias.
 - La persona se recuerda en el móvil para todos los ensayos, y los avisos ya vistos, para cada uno.
 - Cualquier otro valor de `?partida`, incluidos los enlaces de ensayo antiguos, muestra que el enlace ya no es válido.
 
@@ -62,7 +68,7 @@ La partida real no tiene franja ni herramientas de ensayo. Solo avanza con «Sig
 - Para cambiar textos: editar `contenido.mjs`, commit y push a `main`. GitHub Actions cifra, pasa las pruebas y publica; si fallan, no publica. Los enlaces no cambian.
 
 ## Siguientes pasos
-1. Ensayo con 2 o 3 móviles con el enlace de ensayo de `enlaces.txt`, con una foto hecha con la cámara y llegando hasta el final.
+1. Ensayo con 2 o 3 móviles con el enlace de ensayo de `enlaces.txt`, siguiendo `docs/ensayo.md`.
    El enlace de ensayo abre la web publicada, así que para ensayar una rama sin publicar hay que servir su carpeta `app/` en otra dirección HTTPS y generar los enlaces con `node cifrar.mjs https://esa-direccion/`. Con `http://` y la IP del ordenador no funciona: los móviles solo descifran el contenido con HTTPS.
 2. Andrea abre su enlace y pulsa «Compartir enlace de jugadores» en Control para mandarlo al grupo.
 3. Comprobar en Control que han entrado todos antes de empezar. Isa viene: no hay que cambiar nada.

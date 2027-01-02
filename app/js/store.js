@@ -4,6 +4,7 @@ import { REHEARSAL, currentRun, requireRehearsal, restartRecord } from './partid
 
 const CAMPOS = ['type', 'agency', 'agent', 'mission', 'clue', 'lock', 'answer', 'photo', 'ref', 'value', 'target'];
 const limpiar = ev => Object.fromEntries(CAMPOS.filter(k => ev[k] !== undefined && ev[k] !== null).map(k => [k, ev[k]]));
+const WRITE_TIMEOUT = 15000;
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 export async function createStore(game, { onRun, onEvents, onError }) {
@@ -32,6 +33,10 @@ export async function createStore(game, { onRun, onEvents, onError }) {
       throw new Error('No se pudo enviar. Revisa la conexión e inténtalo otra vez.');
     }
   }
+  const sendingInTime = write => Promise.race([
+    sending(write),
+    new Promise((_, reject) => setTimeout(reject, WRITE_TIMEOUT, new Error('No hay respuesta. Revisa la conexión: lo último que se envió puede llegar cuando vuelva.')))
+  ]);
 
   if (game === REHEARSAL) {
     onSnapshot(historyOf(REHEARSAL), { includeMetadataChanges: true }, snap => {
@@ -46,12 +51,12 @@ export async function createStore(game, { onRun, onEvents, onError }) {
       requireRehearsal(game);
       const batch = writeBatch(db), history = historyOf(run);
       for (const ev of evs) batch.set(doc(history), stamped(ev));
-      await sending(batch.commit());
+      await sendingInTime(batch.commit());
     },
     async restart() {
       const record = stamped(restartRecord(game, randomId()));
       const target = doc(historyOf(REHEARSAL));
-      await sending(runTransaction(db, async tx => { tx.set(target, record); }));
+      await sendingInTime(runTransaction(db, async tx => { tx.set(target, record); }, { maxAttempts: 1 }));
     }
   };
 }
