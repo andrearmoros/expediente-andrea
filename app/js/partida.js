@@ -12,8 +12,12 @@ export const gameLink = (game, base, key) => `${base}${game === REHEARSAL ? '?pa
 const RESTART = 'reinicio';
 const runName = id => `${REHEARSAL}-${id}`;
 
+export function requireRehearsal(game) {
+  if (game !== REHEARSAL) throw new Error('Esto solo se puede hacer en un ensayo.');
+}
+
 export function restartRecord(game, id) {
-  if (game !== REHEARSAL) throw new Error('Solo se puede empezar de nuevo un ensayo.');
+  requireRehearsal(game);
   return { type: 'step', ref: RESTART, value: id, agent: 'andrea', agency: 'objetivo' };
 }
 

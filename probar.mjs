@@ -8,6 +8,7 @@ globalThis.fetch = async () => ({ ok: true, text: async () => readFileSync(new U
 const D = await import('./app/js/data.js'); await D.loadData();
 const G = await import('./app/js/game.js');
 const P = await import('./app/js/partida.js');
+const I = await import('./app/js/invitados.js');
 
 for (const search of ['', '?c=x', '?utm_source=chat']) assert.equal(P.selectGame(search), 'real', search);
 for (const search of ['?partida=ensayo', '?c=x&partida=ensayo']) assert.equal(P.selectGame(search), 'ensayo', search);
@@ -22,13 +23,21 @@ const quoted = (start, end) => [...rules.split(start)[1].split(end)[0].matchAll(
 const restart = id => P.restartRecord('ensayo', id);
 const stored = (id, ts, record) => ({ id, ts, ...record });
 const [first, second] = ['aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb'];
+const maxLength = { agent: 30, mission: 30, clue: 30, lock: 30, target: 30, ref: 60, answer: 200, value: 200, photo: 700000 };
+const assertStorable = record => {
+  assert(Object.keys(record).every(k => quoted('hasOnly(', ')').includes(k)));
+  assert(quoted('data.type in [', ']').includes(record.type));
+  assert(quoted('data.agency in [', ']').includes(record.agency));
+  assert.equal(typeof record.agent, 'string');
+  for (const [k, max] of Object.entries(maxLength)) if (k in record) assert(typeof record[k] === 'string' && record[k].length <= max, k);
+  if ('photo' in record) assert.match(record.photo, /^data:image\/jpeg;base64,.*/);
+};
 const record = restart(first);
-assert(Object.keys(record).every(k => quoted('hasOnly(', ')').includes(k)));
-assert(quoted('data.type in [', ']').includes(record.type));
-assert(quoted('data.agency in [', ']').includes(record.agency));
-assert(record.agent.length <= 30 && record.ref.length <= 60 && record.value.length <= 200);
+assertStorable(record);
 assert.throws(() => P.restartRecord('real', first), 'la partida real no se puede empezar de nuevo');
 assert.throws(() => P.restartRecord(null, first));
+assert.doesNotThrow(() => P.requireRehearsal('ensayo'));
+for (const game of ['real', null, undefined]) assert.throws(() => P.requireRehearsal(game), 'las herramientas de ensayo no funcionan fuera de un ensayo');
 const before = P.currentRun([]), afterFirst = P.currentRun([stored('x', 1, record)]), afterSecond = P.currentRun([stored('y', 2, restart(second)), stored('x', 1, record)]);
 assert.equal(new Set(['ensayo', before, afterFirst, afterSecond]).size, 4, 'cada reinicio tiene su propio historial, distinto de la dirección fija');
 for (const name of ['ensayo', before, afterFirst, afterSecond]) assert(validGameName.test(name), name);
@@ -214,4 +223,97 @@ assert.match(inicio(false, ...entran(jugando)), /Han entrado todos\./);
 assert.match(inicio(false, sinIsa(), ...entran(jugando.filter(x => x !== 'isa'))), /Han entrado todos\./, 'no se espera a Isa si no viene');
 assert.match(inicio(true), /ensayo/);
 assert.doesNotMatch(inicio(true), /partida real/);
+
+const ocupa = (agent, movil) => ev(agent, 'roster', { ref: 'entrada', value: movil });
+const ocupados = (...e) => [...G.heldAgents(G.derive(e))].sort();
+assert.equal(G.derive([sinIsa(), ocupa('andrea', 'm1')]).isa, false, 'entrar como Andrea no cambia la asistencia');
+assert.equal(G.derive([ocupa('andrea', 'no')]).isa, true);
+assert.equal(G.derive([ocupa('andrea', 'm1'), sinIsa()]).isa, false);
+assert.deepEqual(ocupados(), []);
+assert.deepEqual(ocupados(ocupa('ana', 'm1'), ocupa('rafa', 'm2')), ['ana', 'rafa']);
+assert.deepEqual(ocupados(...[ocupa('ana', 'm1'), ocupa('fran', 'm1')].reverse()), ['fran'], 'vale el último registro, llegue en el orden que llegue');
+assert.deepEqual(ocupados(ocupa('ana', 'm1'), ocupa('ana', 'm2'), ocupa('andrea', 'm1')), ['ana'], 'sigue ocupado en el otro móvil');
+assert.deepEqual(ocupados(ocupa('ana', 'm1'), ocupa('andrea', 'm1')), [], 'pasar a Andrea libera al agente');
+
+const registro = (agent, movil, ensayo, ...e) => G.entryRecord(G.derive(e), G.agentById(agent), movil, ensayo);
+for (const quien of ['ana', 'andrea']) assertStorable(registro(quien, 'm1', true));
+assert.equal(registro('ana', 'm1', true, ocupa('ana', 'm1')), null);
+assert.equal(registro('andrea', 'm1', true, ocupa('andrea', 'm1')), null);
+assert.equal(registro('ana', 'm1', true, ocupa('ana', 'm1'), ocupa('fran', 'm1')).agent, 'ana', 'volver a una persona se registra otra vez');
+assert.equal(registro('andrea', 'm1', false), null, 'en la partida real Andrea no se registra');
+assert.equal(registro('ana', 'm1', false, ocupa('ana', 'm1'), ocupa('fran', 'm1')), null, 'en la partida real se registra una vez');
+assert.equal(registro('ana', 'm2', false, ocupa('ana', 'm1')).value, 'm2');
+
+const antes = [...fotos, ...concurso(contesta(ORBITA, 2)).slice(1)];
+const sinRegistros = ({ points, answers, isa, step }) => ({ points, answers, isa, step });
+assert.deepEqual(sinRegistros(G.derive([...antes, ocupa('ana', 'm1'), ocupa('andrea', 'm1'), ocupa('rafa', 'm1')])), sinRegistros(G.derive(antes)), 'cambiar de persona no cambia la partida');
+
+const pide = (e, held = []) => {
+  const pedidos = I.simulatedGuests(G.derive(e), new Set(held));
+  pedidos.forEach(assertStorable);
+  return pedidos;
+};
+const guarda = pedidos => pedidos.map(x => ev(x.agent, x.type, x));
+const actuan = (e, held) => [...e, ...guarda(pide(e, held))];
+
+for (const asistencia of [[], [sinIsa()]]) {
+  const juegan = G.derive(asistencia).players.map(x => x.id);
+  let e = asistencia;
+  assert.deepEqual(pide(e), [], 'antes de empezar no hacen nada');
+  for (let step = 1; step <= G.LAST_STEP; step++) {
+    e = [...e, siguiente(step)];
+    const pedidos = pide(e);
+    assert(pedidos.length > 0 && pedidos.every(x => juegan.includes(x.agent)));
+    const una = [...e, ...guarda(pedidos)], dos = [...una, ...guarda(pedidos)];
+    assert.deepEqual(G.missing(G.derive(una)), [], `no falta nadie en el paso ${step}`);
+    assert.deepEqual(pide(una), [], 'no les queda nada por hacer');
+    assert.deepEqual([puntos(dos), G.derive(dos).won], [puntos(una), G.derive(una).won], 'repetirlo no puntúa dos veces');
+    assert.deepEqual(puntos([...dos, siguiente(step + 1)]), puntos([...una, siguiente(step + 1)]));
+    e = una;
+  }
+  e = [...e, siguiente(G.FINAL_STEP)];
+  const fin = G.derive(e);
+  assert(fin.over);
+  assert(Object.values(fin.points).every(x => x > 0));
+  for (const l of D.LOCKS) for (const k of ['orbita', 'nocturno']) assert(G.cluesOf(k, l.id, fin).length > 0, `${k} tiene pistas del ${l.id}`);
+  assert.deepEqual(pide(e), [], 'no participan en el final');
+}
+
+const enConcurso = avanza(1, 2);
+for (let q = 0; q < D.QUIZZES.length; q++) {
+  const pedidos = pide(avanza(1, 2 + 3 * q)), preguntas = D.QUIZZES[q].questions;
+  const acierta = x => preguntas.find(p => x.ref === D.QUIZZES[q].id + '-' + p.id).answer.includes(x.value);
+  for (const quien of jugando) assert.deepEqual([...new Set(pedidos.filter(x => x.agent === quien).map(acierta))].sort(), [false, true], quien + ' acierta y falla');
+  for (const x of pedidos) assert((preguntas.find(p => x.ref.endsWith('-' + p.id)).options || ids).includes(x.value));
+}
+assert.deepEqual(pide(enConcurso), pide(enConcurso), 'contestan siempre lo mismo');
+const yaContestada = partida(enConcurso, a('ana', 'quiz', { ref: 'q1-a', value: 'rafa' }));
+assert.equal(pide(yaContestada).length, jugando.length * 5 - 1);
+assert.equal(G.derive(actuan(yaContestada)).answers['q1-a'].ana, 'rafa', 'no cambian una respuesta');
+
+for (const step of [1, 2, 3]) {
+  const e = avanza(1, step);
+  assert(pide(e, ['ana', 'rafa']).every(x => !['ana', 'rafa'].includes(x.agent)), 'no actúan por un agente ocupado');
+  assert(pide(e, ORBITA).every(x => NOCTURNO.includes(x.agent)), 'nadie actúa por una agencia ocupada entera');
+  assert.deepEqual(pide(e, jugando), []);
+}
+assert.deepEqual(falta(actuan(enConcurso, ['ana'])), ['Ana']);
+assert.deepEqual(falta(actuan(candado, ORBITA)), ['ÓRBITA']);
+const enviada = partida(paso(1), foto('ana', 'a1'));
+assert.deepEqual(pide(enviada).map(x => G.derive([]).agencyOf(x.agent)), ['nocturno'], 'solo la agencia que falta');
+const [imagen] = pide([siguiente(1)]).map(x => Buffer.from(x.photo.split(',')[1], 'base64'));
+assert(imagen.length < 20000 && imagen.subarray(0, 2).toString('hex') === 'ffd8' && imagen.subarray(-2).toString('hex') === 'ffd9');
+
+const reclamada = [siguiente(1), secreta()], pendientes = e => G.derive(e).pending.length;
+const confirma = (e, held) => pide(e, held).filter(x => x.type === 'confirm').length;
+assert.deepEqual([confirma(reclamada), pendientes(actuan(reclamada))], [1, 0]);
+assert.equal(confirma([...reclamada, ...avanza(2, 3)]), 1, 'en cualquier paso');
+assert.equal(confirma(reclamada, ['ana']), 0, 'contesta quien tiene el móvil');
+assert.equal(confirma(reclamada, ['moruno']), 1, 'la misión puede ser de un agente ocupado');
+assert.equal(confirma(niega), 0, 'si se negó, decide Andrea');
+assert.equal(confirma([...reclamada, ...avanza(2, 10)]), 0, 'en el final no confirman');
+const confirmada = guarda(pide(reclamada).filter(x => x.type === 'confirm'));
+assert.deepEqual(puntos([...reclamada, ...confirmada, ...confirmada]), [0, 20], 'confirmar dos veces no puntúa dos veces');
+const conSorpresa = partida(candado, lanza('x1'));
+assert(pide(conSorpresa).every(x => x.type === 'lock'), 'no mandan misiones sorpresa ni empiezan secretas');
 console.log('Todo correcto');

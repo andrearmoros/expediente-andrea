@@ -1,13 +1,13 @@
 // Almacén de eventos del juego. Los eventos solo se añaden; nunca se editan ni se borran (las reglas lo impiden).
 import { GAME } from './data.js';
-import { REHEARSAL, currentRun, restartRecord } from './partida.js';
+import { REHEARSAL, currentRun, requireRehearsal, restartRecord } from './partida.js';
 
 const CAMPOS = ['type', 'agency', 'agent', 'mission', 'clue', 'lock', 'answer', 'photo', 'ref', 'value', 'target'];
 const limpiar = ev => Object.fromEntries(CAMPOS.filter(k => ev[k] !== undefined && ev[k] !== null).map(k => [k, ev[k]]));
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 export async function createStore(game, { onRun, onEvents, onError }) {
-  const [{ collection, doc, addDoc, onSnapshot, runTransaction, serverTimestamp }, { db, ready }] = await Promise.all([
+  const [{ collection, doc, addDoc, onSnapshot, runTransaction, serverTimestamp, writeBatch }, { db, ready }] = await Promise.all([
     import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js'),
     import('./firebase.js')
   ]);
@@ -42,6 +42,12 @@ export async function createStore(game, { onRun, onEvents, onError }) {
 
   return {
     add: ev => sending(addDoc(historyOf(run), stamped(ev))),
+    async simulate(evs) {
+      requireRehearsal(game);
+      const batch = writeBatch(db), history = historyOf(run);
+      for (const ev of evs) batch.set(doc(history), stamped(ev));
+      await sending(batch.commit());
+    },
     async restart() {
       const record = stamped(restartRecord(game, randomId()));
       const target = doc(historyOf(REHEARSAL));

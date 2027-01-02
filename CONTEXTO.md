@@ -25,6 +25,8 @@ El repositorio tiene todo el código fuente y es público, por decisión de Andr
 | `app/js/data.js` | Descifra el contenido con la clave del enlace (`#k=`). |
 | `app/js/partida.js` | Qué partida abre el enlace, qué ensayo está en curso y cómo se escriben los enlaces. |
 | `app/js/ensayo.js` | Franja «ENSAYO» con sus herramientas. |
+| `app/js/invitados.js` | `simulatedGuests(estado, ocupados)`: qué harían los invitados simulados. Devuelve eventos normales y no envía nada. |
+| `app/js/foto-ensayo.js` | La foto que mandan los invitados simulados. |
 | `app/js/game.js` | Pasos y reglas: `derive(events)` calcula todo el estado. |
 | `app/js/store.js` | Eventos en Firestore. En un ensayo, sigue los reinicios. |
 | `app/js/player.js` | Pantallas de los agentes, control de Andrea y final. |
@@ -37,13 +39,17 @@ En el ordenador:
 2. `node app/dev-server.mjs`
 3. Abrir el enlace de ensayo. Necesita internet, porque usa Firebase. `localhost` y `127.0.0.1` valen como dos dispositivos distintos.
 
-La franja «ENSAYO» está en todas las pantallas. «Empezar de nuevo» devuelve todos los móviles conectados a la espera, y cada uno conserva su persona.
+Basta un navegador: la franja «ENSAYO», que está en todas las pantallas, permite cambiar de persona y pedir a los invitados simulados que hagan lo que falta en el paso. «Empezar de nuevo» devuelve todos los móviles conectados a la espera, y cada uno conserva su persona.
 
 La partida real no tiene franja ni herramientas de ensayo. Solo avanza con «Siguiente».
 
 ### Cómo se guarda un ensayo
 - Los eventos no se pueden borrar, así que cada reinicio crea un historial nuevo: `partidas/ensayo-<id>/eventos`. Antes del primer reinicio se usa `ensayo-inicial`.
 - `partidas/ensayo/eventos` solo guarda los reinicios: eventos `step` con ref `reinicio` y el id en `value`. Vale el último según la hora del servidor.
+- Cada cambio de persona añade un evento `roster` con ref `entrada` y el móvil en `value`, también para Andrea. El último de cada móvil dice qué agente está ocupado (`heldAgents`). Con esa ref nunca cambia la asistencia, que usa `roster` sin ref.
+- Después de un reinicio, cada móvil conectado vuelve a registrar a su persona.
+- Dos pestañas del mismo navegador y la misma dirección cuentan como un solo móvil.
+- Lo que hacen los invitados simulados se guarda de una vez: o todo o nada. `store.simulate` se niega a funcionar en la partida real.
 - La persona se recuerda en el móvil para todos los ensayos, y los avisos ya vistos, para cada uno.
 - Cualquier otro valor de `?partida`, incluidos los enlaces de ensayo antiguos, muestra que el enlace ya no es válido.
 
@@ -65,7 +71,7 @@ La partida real no tiene franja ni herramientas de ensayo. Solo avanza con «Sig
 - La fiesta tiene dos: el de los jugadores, igual para todos, y el de Andrea, que lleva su código (`?c=`) y enseña las soluciones. El de ensayo es otro.
 - Cada invitado elige su nombre y su móvil lo recuerda, por separado en la partida real y en los ensayos.
 - Control comparte el enlace de la partida abierta: el de los jugadores en la real y el de ensayo en un ensayo.
-- La entrada se guarda como un evento `roster` con ref `entrada`, para no cambiar las reglas de Firebase. No se puede borrar: no entréis como un invitado en la partida real para probar.
+- En la partida real, Andrea no se registra y cada invitado se registra una vez por móvil. La entrada se guarda como un evento `roster` con ref `entrada`, para no cambiar las reglas de Firebase. No se puede borrar: no entréis como un invitado en la partida real para probar.
 
 ## Pasos de la partida
 - El paso 0 es la espera, del 1 al 9 van las tres fases y el 10 es el expediente.

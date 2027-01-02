@@ -147,13 +147,15 @@ nav button .dot { position: absolute; top: 8px; right: calc(50% - 18px); width: 
 .banner.step b { color: var(--accent); }
 .sending { opacity: .5; pointer-events: none; }
 
-body.rehearsal { --strip: calc(44px + env(safe-area-inset-top)); padding-top: var(--strip); }
+body.rehearsal { --strip: calc(88px + env(safe-area-inset-top)); padding-top: var(--strip); }
 .strip {
   position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: var(--strip); padding: env(safe-area-inset-top) 16px 0;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #facc15; color: #1d1a14;
+  display: grid; align-content: space-evenly; background: #facc15; color: #1d1a14;
 }
+.strip > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; max-width: 640px; margin: 0 auto; }
 .strip b { letter-spacing: 3px; }
-.strip button { background: none; border: 1px solid currentColor; border-radius: 8px; color: inherit; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.strip select { width: auto; flex: 1; min-width: 0; margin: 0; background: #fff; border: 1px solid currentColor; border-radius: 8px; color: inherit; padding: 4px 8px; font-size: 16px; }
+.strip button { background: none; border: 1px solid currentColor; border-radius: 8px; color: inherit; padding: 6px 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .strip button:disabled { opacity: .5; cursor: default; }
 
 /* Marcador */

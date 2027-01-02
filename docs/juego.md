@@ -119,11 +119,19 @@ Las misiones secretas que quedaron pendientes todavía puede decidirlas Andrea y
 
 ## Ensayar
 
-Un **ensayo** es una partida que no cuenta, con el mismo contenido y las mismas reglas. Hay un único enlace de ensayo, que no cambia nunca: todos los móviles que lo abren entran en el mismo. Cada uno elige a quién representa, y Andrea también aparece en la lista. Por eso **el enlace enseña las soluciones** y no debe llegar al grupo.
+Un **ensayo** es una partida que no cuenta, con el mismo contenido y las mismas reglas. Hay un único enlace de ensayo, que no cambia nunca: todos los móviles que lo abren entran en el mismo. Andrea también aparece en la lista de nombres. Por eso **el enlace enseña las soluciones** y no debe llegar al grupo.
 
-Todas las pantallas llevan una franja que dice «ENSAYO», con el botón «Empezar de nuevo». Al pulsarlo y confirmarlo, todos los móviles conectados vuelven a la espera sin recargar, con todo a cero y cada uno con la misma persona.
+Basta un móvil para ensayar la partida entera. Todas las pantallas llevan una franja que dice «ENSAYO» y permite:
 
-Nada de lo que se hace en un ensayo afecta a la partida real, que no muestra la franja y no se puede empezar de nuevo. En un ensayo, Control comparte el enlace de ensayo; el de los jugadores solo se comparte desde la partida real. Si alguien abre un enlace de ensayo antiguo, la web le dice que ya no es válido.
+- **Cambiar de persona.** Se elige a Andrea o a cualquier agente que juegue, tantas veces como haga falta y sin confirmaciones. No cambia los puntos, las respuestas ni quién viene a la fiesta. El móvil recuerda a la última persona elegida aunque se recargue la página o se empiece de nuevo.
+- **«Que actúen los invitados».** Los **invitados simulados** hacen lo que falta en el paso actual: mandan la foto, contestan el concurso con aciertos y fallos, o abren el candado. También confirman las misiones secretas que esperan su respuesta. Si no les queda nada por hacer, la web lo dice.
+- **«Empezar de nuevo».** Después de confirmarlo, todos los móviles conectados vuelven a la espera sin recargar, con todo a cero y cada uno con la misma persona.
+
+Los invitados simulados solo actúan al pulsar el botón y nunca por un agente que alguien tenga en un móvil, así que se puede probar qué pasa cuando una persona no contesta. Si todos los agentes de una agencia están en algún móvil, nadie actúa por ella. Un móvil sigue contando con su última persona aunque se cierre, hasta que cambia de persona o se empieza de nuevo.
+
+No empiezan misiones secretas, no niegan ninguna, no fallan candados, no mandan fotos de misiones sorpresa ni participan en el final. Todo eso se prueba cambiando de persona.
+
+Nada de lo que se hace en un ensayo afecta a la partida real, que no muestra la franja ni permite usar sus herramientas. En un ensayo, Control comparte el enlace de ensayo; el de los jugadores solo se comparte desde la partida real. Si alguien abre un enlace de ensayo antiguo, la web le dice que ya no es válido.
 
 ## Decisiones confirmadas por Andrea
 
